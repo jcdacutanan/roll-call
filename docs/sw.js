@@ -1,4 +1,4 @@
-const V='roll-call-be5a71f638',F=["./", "fonts/schibsted.woff2", "icons/180.png", "icons/192.png", "icons/512.png", "icons/mask.png", "lib/jsQR.js", "lib/qrcode.js", "manifest.webmanifest"];
+const V='roll-call-6875b1d90d',F=["./", "fonts/schibsted.woff2", "icons/180.png", "icons/192.png", "icons/512.png", "icons/mask.png", "lib/jsQR.js", "lib/qrcode.js", "manifest.webmanifest"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('roll-call-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('message',e=>{if(e.data==='go')self.skipWaiting()});

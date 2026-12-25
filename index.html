@@ -307,15 +307,16 @@ const relDay=d=>d===today()?'Today':d===addD(today(),-1)?'Yesterday':d===addD(to
 
 /* ---------- installable app ---------- */
 const hosted=!window.claude?.use,iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let prompt_=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-const installable=()=>hosted&&location.protocol.startsWith('http')&&!standalone();
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;lastR='';draw()});addEventListener('appinstalled',()=>{prompt_=null;lastR='';draw()});
+let prompt_=null,gotApp=false;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const installable=()=>hosted&&location.protocol.startsWith('http')&&!standalone()&&!gotApp;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;draw()});addEventListener('appinstalled',()=>{prompt_=null;gotApp=true;draw()});
 let lockW=null;async function awake(on){try{if(on&&!lockW&&document.visibilityState==='visible'){lockW=await navigator.wakeLock.request('screen');lockW.addEventListener('release',()=>{lockW=null})}else if(!on&&lockW)await lockW.release()}catch{}}
 document.addEventListener('visibilitychange',()=>awake(route().startsWith('kiosk')));
 
 /* ---------- views ---------- */
 const V={};
 V.welcome=()=>`<div class="wel"><div class="band"><h1>Know who’s here, in one tap each.</h1><p style="margin-top:16px;max-width:44ch;font-size:18px">Take roll by hand or let people check themselves in with a code or QR badge. See who needs a call, and export the record whenever someone asks for it.</p>
+${installable()?`<p style="margin-top:20px">${btn('install',ic.dl+'Install the app','go')}</p>`:''}
 <div class="art" aria-hidden="true">${'MR P,TA P,JK P,SO P,LB L,EC P,DN P,AW A,GP P,HV P,RM P,CF E,YI P,NB P,KL L,OS P,PT P,VU P,IZ P,FA A,BD P,QN P,CS P,TM P,HL L,JA P,MD P,WE P,RS P,NK P,AL E,GV P,PB P,IO P,YR A,DU P,SF P,KT P,EM P,LJ P'.split(',').map(x=>{const[a,s]=x.split(' ');return`<span class="t ${s}">${a}</span>`}).join('')}</div>
 <p class="tally" aria-hidden="true"><span><i class="P"></i>Present</span><span><i class="L"></i>Late</span><span><i class="A"></i>Absent</span><span><i class="E"></i>Excused</span></p></div>
 <div>${edit?`<form data-form="setup" class="stack-g" style="max-width:520px;gap:20px"><h2>Set up your register</h2>
@@ -439,7 +440,7 @@ V.setup=()=>{const o=org(),w=W(),dis=edit?'':'disabled';
   <p class="m">The exit code keeps visitors from wandering out of the kiosk. It is not a password.</p>${edit?'<button class="b go" type="submit">Save changes</button>':''}</form>
   <div class="stack-g" style="align-content:start;gap:30px"><section class="stack-g"><h2>Your data</h2><p>A backup holds everything: people, groups, settings and every roll. Keep one somewhere safe, or use it to move to another copy of this app.</p><div class="row">${btn('backup',ic.dl+'Download backup')}${edit&&mode!=='demo'?`<label class="b"><input type="file" id="s-file" accept=".json" data-file="restore" hidden>Restore a backup</label>`:''}</div></section>
   ${mode==='local'?`<section class="stack-g"><h2>Finish and export</h2><p>Download the attendance record, then clear it from this device.</p><div>${btn('dlg','Finish and export','go','finish')}</div></section>`:''}
-  ${installable()?`<section class="stack-g"><h2>Install the app</h2>${prompt_?`<p>Get an icon on your home screen. It opens full screen and works without internet.</p><div>${btn('install','Install')}</div>`:`<p>${iOS?'In Safari, tap the Share button, then Add to Home Screen.':'Open your browser’s menu and choose Install app or Add to Home screen.'} It then opens full screen and works without internet.</p>`}</section>`:''}
+  ${installable()?`<section class="stack-g"><h2>Install the app</h2><p>Get an icon on your home screen. It opens full screen and works without internet.</p><div>${btn('install','Install the app')}</div></section>`:''}
   ${mode==='cloud'?`<section class="stack-g"><h2>Who can use it</h2><p>Share this page from its Share button. Contributors can take roll and edit people. Editors can also change groups and setup. Viewers cannot see names or records.</p></section>`:''}
   ${edit&&mode!=='demo'?`<section class="stack-g"><h2>Start over</h2><p>Erase every person, group and roll. This cannot be undone, so download a backup first.</p><div>${btn('dlg','Erase everything','bad','erase')}</div></section>`:''}</div></div></div>`};
 
@@ -528,6 +529,7 @@ D.import=()=>`<form data-form="import"><h2>Import a list</h2><p>Paste rows from 
 D.export=()=>`<div class="box"><h2>Export this period</h2>${[['sum','Summary','One row per person with totals and rate.'],['reg','Register','People down the side, every session across the top.'],['log','Full record','One row per mark, with times and notes. Best for payroll or a database.']].map(([k,t,d])=>`<div class="li"><div class="who"><b>${t}</b><small>${d}</small></div>${btn('csv','CSV','go',k)}</div>`).join('')}<div>${btn('close','Close')}</div></div>`;
 D.badge=pid=>{const p=S.people[pid];return`<div class="box" style="text-align:center;justify-items:center"><h2>${esc(p.name)}</h2><div id="qr" style="width:240px;height:240px;background:#fff;border-radius:10px;padding:8px"></div><p><b>${esc(p.code)}</b></p><p class="m">Show this to the kiosk camera. A photo of it on a phone works too.</p><div class="row">${btn('badge1','Printable badge','go',pid)}${btn('close','Close')}</div></div>`};
 D.erase=()=>`<form data-form="erase"><h2>Erase everything?</h2><p>This removes ${pl(Object.keys(S.people).length,'person','people')} and every roll for everyone. Type <b>${esc(org().name)}</b> to confirm.</p><label class="f">Organization name<input id="e-name" name="name" required autocomplete="off"></label>${foot('Erase everything')}</form>`;
+D.install=()=>`<div class="box"><h2>Install the app</h2>${iOS?'<p>In Safari:</p><ol style="margin:0;padding-left:22px"><li>Tap the Share button, a square with an arrow pointing up. It may be behind the ⋯ button.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol>':/Android/.test(navigator.userAgent)?'<p>In Chrome:</p><ol style="margin:0;padding-left:22px"><li>Tap the ⋮ menu at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Tap <b>Install</b>.</li></ol>':'<p>In Chrome or Edge, click the install icon at the right end of the address bar, or look for Install in the browser menu.</p>'}<p class="m">Can’t find it? The app may already be installed, or you may be in a private tab or a browser inside another app such as Messenger. Copy this address into Chrome or Safari:</p><input id="in-url" readonly aria-label="App address" value="${esc(location.origin+location.pathname)}"><div class="row">${btn('copy','Copy address','go','in-url')}${btn('close','Close')}</div></div>`;
 D.finish=()=>{const n=Object.keys(S.rolls).length;return`<div class="box"><h2>Finish and export</h2><p>${n?`Download the full record of ${pl(n,'roll','rolls')}: every person, mark, time and note. It opens in Excel or Google Sheets.`:'There are no rolls to export yet.'}</p><div>${btn('fin','Download record','go','',n?'':'disabled')}</div><div id="fin2" class="stack-g" hidden><p><b>Check that the file opened or saved</b>, then choose what to clear from this device.</p><div class="row">${btn('clr','Clear rolls, keep people','','rolls')}${btn('clr','Clear everything','bad','all')}</div></div><div>${btn('close','Close')}</div></div>`};
 let dlg=null,cfn=null;
 const toastEl=$('#toast'),setD=h=>{document.body.append(toastEl);$('#dlg').innerHTML=h};
@@ -637,8 +639,8 @@ const A={
  csv:a=>exportCsv(a),
  fin:async()=>{const d=Object.values(S.rolls).map(r=>r.date).sort();if(await exportCsv('log',[d[0],d[d.length-1]],'')){const f=$('#fin2');if(f)f.hidden=false}},
  clr:a=>{const old=raw;raw=a==='all'?blank():{...raw,rolls:{},months:{}};KINDS.forEach(resync);persist();closeD();go('today');toast(a==='all'?'Everything is cleared from this device.':'Rolls cleared. Your people and schedules are still here.',()=>{raw=old;KINDS.forEach(resync);persist();draw()})},
- install:async()=>{const p=prompt_;prompt_=null;lastR='';await p?.prompt()},update:()=>{upd?.postMessage('go')},backup,badges:()=>badges(people().filter(p=>p.code&&(!ui.gf||p.groups?.includes(ui.gf)))),badge1:id=>badges([S.people[id]]),
- copy:async id=>{const t=$('#'+id);try{await navigator.clipboard.writeText(t.value);toast('Message copied.')}catch{t.select();toast('Press copy on your keyboard: the text is selected.')}},
+ install:async()=>{const p=prompt_;if(!p)return openD('install');prompt_=null;await p.prompt()},update:()=>{upd?.postMessage('go')},backup,badges:()=>badges(people().filter(p=>p.code&&(!ui.gf||p.groups?.includes(ui.gf)))),badge1:id=>badges([S.people[id]]),
+ copy:async id=>{const t=$('#'+id);try{await navigator.clipboard.writeText(t.value);toast('Copied.')}catch{t.select();toast('Press copy on your keyboard: the text is selected.')}},
  demo:()=>{const t=document.querySelector('[name=type]:checked')?.value||'company';sample(t);ui.date=null;go('today')},undemo:()=>{leaveDemo();go('today')},
  local:()=>{localOK=true;openLocal()},reload:()=>location.reload(),
  kpick:id=>check(S.people[id]),kundo:()=>{kio.done?.undo?.();kio.done=null},cam:()=>kio.cam?(camStop(),0):void camStart(),flip:()=>{kio.face=(kio.face||'user')==='user'?'environment':'user';camStop();camStart()},
