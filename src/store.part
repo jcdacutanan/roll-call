@@ -1,0 +1,178 @@
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const today=()=>ds(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const fmt=(s,o)=>pd(s).toLocaleDateString(undefined,o||{weekday:'short',day:'numeric',month:'short'});
+const at=(date,hm)=>{const d=pd(date),[h,m]=hm.split(':').map(Number);d.setHours(h,m,0,0);return d.getTime()};
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const clk=s=>s?tm(at('2026-01-01',s)):'';
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
+const isO=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=isO(b[k])&&isO(o[k])?merge(o[k],b[k]):b[k];return o};
+const ini=n=>{const w=String(n||'?').trim().split(/\s+/);return ((w[0]?.[0]||'')+(w.length>1?w[w.length-1][0]:w[0]?.[1]||'')).toUpperCase()};
+const pct=r=>r==null?'–':Math.round(r*100)+'%';
+const pl=(n,one,many)=>`${n} ${n===1?one:many}`;
+const low=s=>String(s||'').toLowerCase();
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const DAYS=[1,2,3,4,5,6,0],DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ic={today:I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'),people:I('<circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M19 14c2 1 3 3 3 6"/>'),groups:I('<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>'),reports:I('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),setup:I('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),l:I('<path d="M15 5l-7 7 7 7"/>'),r:I('<path d="M9 5l7 7-7 7"/>'),scan:I('<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10"/>'),dl:I('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>'),dots:I('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>'),x:I('<path d="M6 6l12 12M18 6L6 18"/>')};
+
+/* ---------- vocabulary: one app, five kinds of organization ---------- */
+const TYPES={
+ company:{label:'Company',person:'Employee',people:'Employees',group:'Team',groups:'Teams',session:'Shift',E:'On leave',clock:true,first:'All staff',days:[1,2,3,4,5],start:'09:00',end:'18:00',late:10},
+ school:{label:'School',person:'Student',people:'Students',group:'Class',groups:'Classes',session:'Class',E:'Excused',clock:false,first:'Grade 7',days:[1,2,3,4,5],start:'07:30',end:'16:00',late:10},
+ church:{label:'Church',person:'Member',people:'Members',group:'Gathering',groups:'Gatherings',session:'Service',E:'Excused',clock:false,first:'Sunday worship',days:[0],start:'09:00',end:'11:00',late:15},
+ club:{label:'Club or team',person:'Member',people:'Members',group:'Squad',groups:'Squads',session:'Practice',E:'Excused',clock:false,first:'First squad',days:[2,4],start:'17:00',end:'19:00',late:10},
+ other:{label:'Other',person:'Person',people:'People',group:'Group',groups:'Groups',session:'Session',E:'Excused',clock:false,first:'Everyone',days:[1],start:'09:00',end:'10:00',late:10}};
+const ST=['P','L','A','E'];
+const org=()=>S.org.main;
+const W=()=>({...(TYPES[org()?.type]||TYPES.other),...(org()?.words||{})});
+const SN=s=>({P:'Present',L:'Late',A:'Absent',E:W().E,U:'Not marked'}[s]);
+
+/* ---------- store: shared database, this device, or an in-memory sample ---------- */
+const KINDS=['org','groups','people','months','rolls'];
+const blank=()=>({org:{},groups:{},people:{},months:{},rolls:{}});
+let raw=blank(),cr=blank(),S=blank(),cLoaded=false,mode='none',db=null,edit=true,canW=true,loadedOrg=false,stale=false,ver=0,byDate={};
+const got={};const pend={},fly={},subs={};let running=0;
+const LK='rollcall.v1';
+const path=(k,id)=>k==='org'?'org/main':k==='months'?'rolls/'+id:k==='rolls'?`rolls/${id.slice(0,7)}/items/${id}`:k+'/'+id;
+function apply(o,id,op){if(op.del)delete o[id];else if(op.set)o[id]=op.set;else o[id]=merge(o[id]||op.base||{},op.patch)}
+function resync(k){
+  const o={...raw[k]};
+  if(mode==='cloud')for(const q of[fly,pend])for(const key in q){const i=key.indexOf('|');if(key.slice(0,i)===k)apply(o,key.slice(i+1),q[key])}
+  S[k]=o;ver++;
+  if(k==='rolls'){byDate={};for(const id in o){const r=o[id];if(r&&r.date)(byDate[r.date]??=[]).push(r)}}
+}
+function combine(a,b){if(!a||b.set||b.del)return b;if(a.set)return{set:merge(a.set,b.patch)};if(a.del)return{set:merge(b.base||{},b.patch)};return{patch:merge(a.patch,b.patch),base:a.base||b.base}}
+function commit(k,id,op){
+  if(k==='rolls'&&!op.del&&!S.months[id.slice(0,7)])commit('months',id.slice(0,7),{set:{m:id.slice(0,7)}});
+  if(mode!=='cloud'){apply(raw[k],id,op);resync(k);persist()}
+  else{const key=k+'|'+id;pend[key]=combine(pend[key],op);resync(k);pump()}
+  draw();
+}
+let pt=0;function persist(){if(mode!=='local'||pt)return;pt=setTimeout(()=>{pt=0;if(!ls.set(LK,raw))toast('This browser would not save the last change. Download a backup from Setup.')},60)}
+addEventListener('pagehide',()=>{if(mode==='local'&&pt)ls.set(LK,raw)});
+addEventListener('storage',e=>{if(mode==='local'&&e.key===LK&&e.newValue){try{raw={...blank(),...JSON.parse(e.newValue)};KINDS.forEach(resync);draw()}catch{}}});
+function pump(){for(const key in pend){if(running>=5)return;if(!fly[key])send(key)}}
+async function send(key){
+  const i=key.indexOf('|'),k=key.slice(0,i),id=key.slice(i+1),op=pend[key],known=!!cr[k][id];
+  delete pend[key];fly[key]=op;running++;
+  try{
+    for(let n=0;;n++)try{await put(k,id,op,known);break}
+      catch(e){if(n<5&&(e?.code==='resource_exhausted'||(e?.code==='unavailable'&&n<2)))await wait(400*2**n+Math.random()*300);else throw e}
+    cr[k]={...cr[k]};apply(cr[k],id,op);
+  }catch(e){
+    toast(e?.code==='quota_exceeded'?'Storage is full, so that change was not saved. Delete old records in Setup.':e?.code==='invalid_argument'?'You don’t have permission to make that change. It was not saved.':'That change was not saved. Check your connection and try again.');
+  }finally{delete fly[key];running--;cloudSync(k);draw();pump()}
+}
+const cloudSync=k=>{if(mode==='cloud')resync(k)};
+async function put(k,id,op,known){
+  const d=db.doc(path(k,id));
+  if(op.del)return d.delete();
+  if(op.set)return d.set(op.set);
+  if(!known&&op.base){ // first mark on a new roll: create without overwriting another device's first mark
+    let made=false;
+    try{await d.acquire({holder:TAB,ttlMs:1000,data:op.base});made=true}catch(e){if(e?.code==='resource_exhausted'||e?.code==='unavailable')throw e}
+    if(!made&&!(await d.get()).exists)return d.set(merge(op.base,op.patch));
+  }
+  return d.update(op.patch);
+}
+const TAB=uid();
+function listen(q,on){return new Promise(res=>{q.onSnapshot(s=>{on(s);if(!s.metadata.fromCache)res();draw()},e=>{res();stale=true;draw()})})}
+const objs=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+function month(m){
+  if(mode!=='cloud')return Promise.resolve();
+  return subs[m]??=listen(db.collection(`rolls/${m}/items`),s=>{const o={};for(const id in cr.rolls)if(!id.startsWith(m))o[id]=cr.rolls[id];cr.rolls=Object.assign(o,objs(s));if(!s.metadata.fromCache)got[m]=1;cloudSync('rolls')});
+}
+function range(from,to){const ps=[];let[y,m]=from.split('-').map(Number);const end=to.slice(0,7);for(;;){const k=y+'-'+pad(m);if(k>end)break;if(S.months[k]||k===today().slice(0,7))ps.push(month(k));if(++m>12){m=1;y++}}return Promise.all(ps)}
+const allMonths=()=>Promise.all(Object.keys(S.months).map(month));
+async function openCloud(){
+  mode='cloud';raw=cr;
+  const t=setTimeout(()=>{stale=true;draw()},10000);
+  listen(db.doc('org/main'),s=>{cr.org=s.exists?{main:s.data()}:{};if(s.exists||!s.metadata.fromCache){cLoaded=true;stale=false;clearTimeout(t);if(mode==='cloud')loadedOrg=true}cloudSync('org')});
+  month(today().slice(0,7));
+  for(const k of['groups','people'])listen(db.collection(k),s=>{cr[k]=objs(s);cloudSync(k)});
+  listen(db.collection('rolls'),s=>{cr.months=objs(s);cloudSync('months');for(const m in cr.months)if(m>=addD(today(),-62).slice(0,7))month(m)});
+}
+function openLocal(){mode='local';raw={...blank(),...(ls.get(LK)||{})};KINDS.forEach(resync);loadedOrg=true;draw()}
+
+/* ---------- attendance logic ---------- */
+let memoV=-1,memoC={};
+const memo=(k,f)=>{if(memoV!==ver){memoV=ver;memoC={}}return memoC[k]??=f()};
+const groups=()=>memo('g',()=>Object.values(S.groups).filter(g=>!g.archived).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})));
+const people=()=>memo('p',()=>Object.values(S.people).filter(p=>!p.archived).sort((a,b)=>a.name.localeCompare(b.name)));
+const gname=id=>S.groups[id]?.name||'Deleted '+low(W().group);
+function sessionsOn(date){return memo('s'+date,()=>{
+  const o={},dow=pd(date).getDay();
+  if(!org()?.closures?.[date])for(const g of groups())if(!g.from||date>=g.from)for(const s of g.slots||[])if(s.days.includes(dow)){const id=`${date}-${g.id}-${s.k}`;o[id]={id,date,group:g.id,start:s.start,end:s.end,isNew:true}}
+  for(const r of byDate[date]||[])o[r.id]={...r,isNew:false};
+  return Object.values(o).sort((a,b)=>(a.start||'').localeCompare(b.start||'')||gname(a.group).localeCompare(gname(b.group)));
+})}
+const sess=id=>sessionsOn(id.slice(0,10)).find(s=>s.id===id);
+const mk=(s,pid)=>s.marks?.[pid]||{};
+function roster(s){return memo('r'+s.id,()=>Object.values(S.people).filter(p=>mk(s,p.id).s||(!p.archived&&p.groups?.includes(s.group)&&(!p.joined||p.joined<=s.date))).sort((a,b)=>a.name.localeCompare(b.name)))}
+function tally(s){return memo('t'+s.id,()=>{const c={P:0,L:0,A:0,E:0,U:0,n:0};for(const p of roster(s)){c[mk(s,p.id).s||'U']++;c.n++}return c})}
+const baseOf=s=>{const{marks,isNew,...b}=s;return b};
+function setMarks(s,marks,msg){
+  const old={};for(const id in marks)old[id]={s:'',in:0,out:0,note:'',...mk(s,id)};
+  commit('rolls',s.id,{patch:{marks},base:baseOf(s)});
+  if(msg)toast(msg,()=>commit('rolls',s.id,{patch:{marks:old},base:baseOf(s)}));
+}
+const grace=s=>S.groups[s.group]?.late??org().late??10;
+const isLate=(s,t)=>!!s.start&&t>at(s.date,s.start)+grace(s)*60000;
+function markOne(s,p,st){
+  const cur=mk(s,p.id),off=cur.s===st,m={s:off?'':st};
+  if(off||st==='A'||st==='E'){m.in=0;m.out=0}
+  else if(org().clock&&!cur.in&&s.date===today())m.in=Date.now();
+  setMarks(s,{[p.id]:m},off?`Cleared ${p.name}`:`${p.name}: ${SN(st).toLowerCase()}`);
+}
+const rate=c=>{const n=c.P+c.L+c.A;return n?(c.P+c.L)/n:null};
+const zero=()=>({P:0,L:0,A:0,E:0,ms:0});
+const rollsIn=(from,to,g)=>memo(`ri${from}${to}${g||''}`,()=>Object.values(S.rolls).filter(r=>r.date>=from&&r.date<=to&&!r.cancelled&&(!g||r.group===g)).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||''))));
+function agg(from,to,g){return memo(`ag${from}${to}${g||''}`,()=>{
+  const T=zero(),P={},G={},D={};
+  for(const r of rollsIn(from,to,g))for(const pid in r.marks||{}){const m=r.marks[pid];if(!ST.includes(m.s))continue;
+    for(const o of[T,P[pid]??=zero(),G[r.group]??=zero(),D[r.date]??=zero()]){o[m.s]++;if(m.in&&m.out>m.in)o.ms+=m.out-m.in}}
+  return{T,P,G,D}})}
+function history(pid){return memo('h'+pid,()=>Object.values(S.rolls).filter(r=>!r.cancelled&&r.marks?.[pid]?.s).sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||''))))}
+function followUps(){return memo('fu',()=>{
+  const n=org().streak||3,min=(org().minRate??80)/100,a=agg(addD(today(),-30),today()),run={},done={},last={};
+  for(const r of Object.values(S.rolls).filter(r=>!r.cancelled).sort((x,y)=>(y.date+(y.start||'')).localeCompare(x.date+(x.start||''))))
+    for(const pid in r.marks||{}){const s=r.marks[pid].s;if(done[pid]||!s||s==='E')continue;if(s==='A'){(run[pid]??=[]).push(r);last[pid]??=r.date}else done[pid]=1}
+  const out=[];
+  for(const p of people()){const st=run[p.id]||[],c=a.P[p.id],rt=c&&rate(c),k=c?c.P+c.L+c.A:0;
+    const la=st[0]?.date||(rt<min&&history(p.id).find(r=>r.marks[p.id].s==='A')?.date);
+    if(!la||(p.followed&&la<=p.followed))continue;
+    if(st.length>=n)out.push({p,why:`${pl(st.length,'absence','absences')} in a row`,rolls:st,w:100+st.length});
+    else if(k>=4&&rt<min)out.push({p,why:`${pct(rt)} in the last 30 days`,rolls:history(p.id).filter(r=>r.marks[p.id].s==='A').slice(0,3),w:1-rt})}
+  return out.sort((x,y)=>y.w-x.w)})}
+const nextCode=()=>{let m=1000;for(const p of Object.values(S.people)){const n=/^\d{1,9}$/.test(p.code)?+p.code:0;if(n>m)m=n}return String(m+1)};
+const byCode=c=>people().find(p=>low(p.code)===low(c.trim()));
+
+/* ---------- sample data: in memory only ---------- */
+function sample(type){
+  const T=TYPES[type],o=blank();let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  const N='Amara Okafor,Ben Castillo,Carla Mendoza,Daniel Reyes,Elena Petrova,Farid Hassan,Grace Lim,Hugo Martins,Isabel Cruz,Jonas Weber,Kiara Santos,Liam Doyle,Mei Tanaka,Noel Garcia,Olivia Brandt,Paolo Rossi,Quinn Harper,Rosa Delgado,Samir Patel,Tala Aquino,Uma Krishnan,Victor Hale,Wendy Zhao,Xavier Dubois,Yara Nasser,Zane Mitchell,Aisha Bello,Bruno Costa,Chloe Navarro,Diego Flores,Esther Kim,Felix Braun,Gina Morales,Hana Sato,Ivan Horvat,Joy Ramos'.split(',');
+  const gs={company:['Operations','Sales','Support'],school:['Grade 7 Rizal','Grade 8 Bonifacio','Science club'],church:['Morning worship','Youth fellowship','Choir'],club:['First squad','Juniors','Beginners'],other:['Main group','Volunteers','Workshop']}[type];
+  const hs=type==='church'?[['09:00','11:00'],['14:00','15:30'],['16:00','17:00']]:[[T.start,T.end],[T.start,T.end],['13:00','17:00']],td=today();
+  o.org.main={name:{company:'Harbor & Pine Co.',school:'Northfield School',church:'Grace Community Church',club:'Riverside Athletics',other:'Community Circle'}[type],type,clock:T.clock,late:T.late,streak:3,minRate:80};
+  const dow=pd(td).getDay(),days=T.days.includes(dow)?T.days:[...T.days,dow];
+  gs.forEach((n,i)=>o.groups['g'+i]={id:'g'+i,name:n,late:T.late,slots:[{k:'a',days,start:hs[i][0],end:hs[i][1]}]});
+  N.forEach((name,i)=>{const id='p'+i;o.people[id]={id,name,code:String(1001+i),groups:['g'+(i%3)],phone:'555-01'+pad(i+10),email:'',contact:''}});
+  for(let k=63;k>=0;k--){const date=addD(td,-k);if(!days.includes(pd(date).getDay()))continue;
+    gs.forEach((_,g)=>{if(k===0&&g===2)return;const id=`${date}-g${g}-a`,sl=o.groups['g'+g].slots[0],marks={};
+      N.forEach((n,i)=>{if(i%3!==g)return;if(k===0&&rnd()<.22)return;const rel=i%11===4?.7:.94;let s=rnd()<rel?(rnd()<.09?'L':'P'):rnd()<.3?'E':'A';
+        if((i===7&&k<12)||(i===21&&k<8))s='A';const m={s};
+        if((s==='P'||s==='L')&&T.clock){m.in=at(date,sl.start)+(s==='L'?T.late+4+rnd()*20:-rnd()*14)*60000;if(k)m.out=at(date,sl.end)+rnd()*25*60000}
+        marks['p'+i]=m});
+      o.rolls[id]={id,date,group:'g'+g,start:sl.start,end:sl.end,marks};o.months[date.slice(0,7)]={m:date.slice(0,7)}})}
+  raw=o;mode='demo';KINDS.forEach(resync);loadedOrg=true;
+}

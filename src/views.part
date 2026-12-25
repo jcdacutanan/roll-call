@@ -1,0 +1,195 @@
+
+/* ---------- interface state ---------- */
+const ui=Object.assign({q:'',gf:'',rf:'all',date:null,rq:'',cur:-1,preset:'30',from:'',to:'',rg:'',tab:'sum',sort:'rate',dir:1,more:0},ls.get('rollcall.ui')||{},{q:'',rq:'',rf:'all',date:null,cur:-1,more:0});
+const saveUi=()=>ls.set('rollcall.ui',{preset:ui.preset,from:ui.from,to:ui.to,rg:ui.rg,tab:ui.tab,sort:ui.sort,dir:ui.dir});
+const route=()=>decodeURIComponent(location.hash.slice(1))||'today';
+const go=h=>{if(location.hash==='#'+h)draw();else location.hash=h};
+const day=()=>ui.date||today();
+const btn=(act,label,cls='',arg='',more='')=>`<button type="button" class="b ${cls}" data-act="${act}" data-arg="${esc(arg)}" ${more}>${label}</button>`;
+const icb=(act,icon,label,arg='')=>`<button type="button" class="ic" data-act="${act}" data-arg="${esc(arg)}" aria-label="${esc(label)}" title="${esc(label)}">${icon}</button>`;
+const opts=(list,sel)=>list.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');
+const groupOpts=(sel,all)=>opts([...(all?[['',all]]:[]),...groups().map(g=>[g.id,g.name])],sel);
+const sTime=s=>s.start?clk(s.start)+(s.end?' to '+clk(s.end):''):'';
+const relDay=d=>d===today()?'Today':d===addD(today(),-1)?'Yesterday':d===addD(today(),1)?'Tomorrow':'';
+
+/* ---------- installable app ---------- */
+const hosted=!window.claude?.use,iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let prompt_=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const installable=()=>hosted&&location.protocol.startsWith('http')&&!standalone();
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;lastR='';draw()});addEventListener('appinstalled',()=>{prompt_=null;lastR='';draw()});
+let lockW=null;async function awake(on){try{if(on&&!lockW&&document.visibilityState==='visible'){lockW=await navigator.wakeLock.request('screen');lockW.addEventListener('release',()=>{lockW=null})}else if(!on&&lockW)await lockW.release()}catch{}}
+document.addEventListener('visibilitychange',()=>awake(route().startsWith('kiosk')));
+
+/* ---------- views ---------- */
+const V={};
+V.welcome=()=>`<div class="wel"><div class="band"><h1>Know who’s here, in one tap each.</h1><p style="margin-top:16px;max-width:44ch;font-size:18px">Take roll by hand or let people check themselves in with a code or QR badge. See who needs a call, and export the record whenever someone asks for it.</p>
+<div class="art" aria-hidden="true">${'MR P,TA P,JK P,SO P,LB L,EC P,DN P,AW A,GP P,HV P,RM P,CF E,YI P,NB P,KL L,OS P,PT P,VU P,IZ P,FA A,BD P,QN P,CS P,TM P,HL L,JA P,MD P,WE P,RS P,NK P,AL E,GV P,PB P,IO P,YR A,DU P,SF P,KT P,EM P,LJ P'.split(',').map(x=>{const[a,s]=x.split(' ');return`<span class="t ${s}">${a}</span>`}).join('')}</div>
+<p class="tally" aria-hidden="true"><span><i class="P"></i>Present</span><span><i class="L"></i>Late</span><span><i class="A"></i>Absent</span><span><i class="E"></i>Excused</span></p></div>
+<div>${edit?`<form data-form="setup" class="stack-g" style="max-width:520px;gap:20px"><h2>Set up your register</h2>
+<fieldset><legend>What kind of organization?</legend><div class="types" style="margin-top:6px">${Object.entries(TYPES).map(([k,t],i)=>`<label><input type="radio" id="ty-${k}" name="type" value="${k}" ${i?'':'checked'}><span>${t.label}</span></label>`).join('')}</div></fieldset>
+<label class="f">Organization name<input id="su-name" name="name" required maxlength="80" autocomplete="organization"></label>
+<div data-raw id="first">${firstGroup('company')}</div>
+<button class="b go" type="submit">Create register</button>
+<div class="row" style="border-top:1.5px solid var(--line);padding-top:18px"><span class="sp">Want to look around first?</span>${btn('demo','Open a sample')}</div>
+<div class="row"><span class="sp m">Moving from another copy?</span><label class="b"><input type="file" id="su-file" accept=".json" data-file="restore" hidden>Restore a backup</label></div></form>`:`<h2>Not set up yet</h2><p style="margin-top:10px">The owner of this page needs to create the register first. Meanwhile you can look around a sample.</p><p style="margin-top:16px">${btn('demo','Open a sample')}</p>`}</div></div>`;
+const daysPick=(n,sel)=>`<div class="days">${DAYS.map(d=>`<label><input type="checkbox" id="${n}-${d}" name="${n}" value="${d}" ${sel.includes(d)?'checked':''}><span>${DN[d]}</span></label>`).join('')}</div>`;
+function firstGroup(t){const T=TYPES[t];return`<div class="slot"><label class="f">Your first ${T.group.toLowerCase()}<small class="m">You can add more later.</small><input id="su-group" name="group" required maxlength="60" value="${T.first}"></label><fieldset><legend>Meets on</legend>${daysPick('days',T.days)}</fieldset><div class="two"><label class="f">Starts<input id="su-start" type="time" name="start" required value="${T.start}"></label><label class="f">Ends<input id="su-end" type="time" name="end" value="${T.end}"></label></div></div>`}
+
+const tile=(s,p)=>{const m=mk(s,p.id).s||'';return`<span class="t ${m}" title="${esc(p.name)}: ${SN(m||'U')}">${esc(ini(p.name))}</span>`};
+const tallies=c=>[...ST,'U'].map(k=>c[k]?`<span><i class="${k}"></i><b>${c[k]}</b> ${esc(low(SN(k)))}</span>`:'').join('');
+V.today=()=>{
+  const d=day(),list=sessionsOn(d),live=list.filter(s=>!s.cancelled),c={P:0,L:0,A:0,E:0,U:0,n:0},closed=org().closures?.[d];
+  for(const s of live){const t=tally(s);for(const k in c)c[k]+=t[k]}
+  const noP=!people().length,w=W();
+  let nx='';if(!list.length)for(let i=1;i<15&&!nx;i++){const l=sessionsOn(addD(d,i)).filter(s=>!s.cancelled);if(l.length)nx=`Next up: ${gname(l[0].group)}, ${fmt(addD(d,i),{weekday:'long',day:'numeric',month:'long'})}${l[0].start?' at '+clk(l[0].start):''}.`}
+  const fu=d===today()?followUps():[],tr=trend(addD(today(),-62),today(),'',7);
+  return`<section class="band"><div class="in top"><div class="hd"><div><p class="m">${[relDay(d),fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(', ')}</p>
+  <h1>${closed!=null?'Closed'+(closed?': '+esc(closed):''):!list.length?'Nothing scheduled':c.n?`${c.P+c.L} of ${c.n} ${d===today()?'here':'were here'}`:pl(live.length,'session','sessions')}</h1></div>
+  <div class="row">${icb('day',ic.l,'Previous day',addD(d,-1))}<input type="date" id="daypick" aria-label="Go to date" data-ch="date" value="${d}" style="width:155px;background:transparent;border-color:#ffffff66;color:#fff;color-scheme:dark">${icb('day',ic.r,'Next day',addD(d,1))}${d!==today()?btn('day','Today'):''}${canW?btn('dlg','Add session','','session'):''}${mode==='local'&&Object.keys(S.rolls).length?btn('dlg','Finish and export','','finish'):''}${icb('dlg',ic.dots,'More for this day','daymenu')}</div></div>
+  ${c.n?`<div class="tally">${tallies(c)}</div>`:''}
+  ${list.length?`<div class="board">${list.map(s=>{const t=tally(s),r=roster(s);return`<div class="sess" data-k="${s.id}"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div class="sp"><h2><a href="#roll-${s.id}">${esc(s.title||gname(s.group))}</a></h2><small>${s.cancelled?'Cancelled'+(s.reason?': '+esc(s.reason):''):[s.title?esc(gname(s.group)):'',sTime(s),s.locked?'Locked':''].filter(Boolean).join(', ')}</small></div>${s.cancelled?'':`<span class="big">${t.P+t.L}/${t.n}</span>`}</div>
+  ${s.cancelled?'':`<div class="tiles ${r.length>60?'sm':''}">${r.length?r.map(p=>tile(s,p)).join(''):`<small>No ${low(w.people)} in this ${low(w.group)} yet.</small>`}</div><div class="row"><a class="b ${t.U?'go':''}" href="#roll-${s.id}">${t.U?(t.U<t.n?'Finish roll':'Take roll'):'Open roll'}</a>${d===today()&&canW&&!s.locked?`<a class="b" href="#kiosk-${s.id}">${ic.scan}Check-in kiosk</a>`:''}</div>`}</div>`}).join('')}</div>`:`<p style="margin-top:14px">${esc(closed!=null?'No roll is expected on this day.':nx||`Add a weekly schedule to a ${low(w.group)}, or add a one-off session.`)}</p>`}
+  </div></section>
+  <div class="in sec">${noP?`<h2>Add your ${esc(low(w.people))}</h2><div class="empty" style="padding-top:8px">Type them in one at a time, or paste a list straight from a spreadsheet.<div class="row">${btn('dlg','Import a list','go','import')}${btn('dlg','Add '+esc(low(w.person)),'','person')}</div></div>`:
+  `<div class="cols"><section><h2>Needs a follow-up${fu.length?` (${fu.length})`:''}</h2>${fu.length?fu.slice(0,ui.allfu?999:6).map(f=>`<div class="li" data-k="${f.p.id}"><a class="who" href="#person-${f.p.id}"><b>${esc(f.p.name)}</b><small>${esc(f.why)}, last ${fmt(f.rolls[0].date)}</small></a>${btn('dlg','Follow up','','follow:'+f.p.id)}</div>`).join('')+(fu.length>6&&!ui.allfu?`<p style="margin-top:12px">${btn('allfu','Show all '+fu.length)}</p>`:''):`<p class="empty">${d===today()?`Nobody right now. ${esc(w.people)} appear here after ${org().streak||3} absences in a row, or when attendance falls below ${org().minRate??80}%.`:'Follow-ups are shown on today’s page.'}</p>`}</section>
+  <section><h2>Attendance by week</h2>${tr.length>1?`<div class="chart" data-chart="${esc(JSON.stringify(tr))}"></div>`:'<p class="empty">The trend appears after two weeks of rolls.</p>'}</section></div>`}</div>`;
+};
+function trend(from,to,g,step){
+  const D=agg(from,to,g).D,b={};
+  for(const d in D){const k=step===7?addD(d,-((pd(d).getDay()+6)%7)):d;const o=b[k]??=zero();for(const s of ST)o[s]+=D[d][s]}
+  return Object.keys(b).sort().filter(k=>rate(b[k])!=null).map(k=>({l:(step===7?'Week of ':'')+fmt(k,{day:'numeric',month:'short'}),x:fmt(k,{day:'numeric',month:'short'}),r:rate(b[k]),t:`${b[k].P+b[k].L} attended, ${b[k].A} absent`}));
+}
+function drawCharts(){for(const el of document.querySelectorAll('[data-chart]')){
+  const w=el.clientWidth,sig=el.dataset.chart+w;if(el._s===sig||!w)continue;el._s=sig;
+  const a=JSON.parse(el.dataset.chart),h=230,L=44,R=46,T=14,B=30,min=Math.min(...a.map(p=>p.r)),lo=min>=.55?.5:0,X=i=>a.length<2?(L+w-R)/2:L+i*(w-L-R)/(a.length-1),Y=r=>T+(1-r)/(1-lo)*(h-T-B),ev=Math.max(1,Math.ceil(a.length/((w-L-R)/70))),n=a.length-1;
+  el.innerHTML=`<svg role="img" aria-label="Attendance from ${pct(a[0].r)} to ${pct(a[n].r)}, lowest ${pct(min)}">${(lo?[.5,.75,1]:[0,.5,1]).map(g=>`<line x1="${L}" x2="${w-R}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(g)+4}" text-anchor="end">${pct(g)}</text>`).join('')}
+  <polyline points="${a.map((p,i)=>X(i)+','+Y(p.r)).join(' ')}" fill="none" stroke="var(--p)" stroke-width="2.5" stroke-linejoin="round"/>
+  ${a.map((p,i)=>(n-i)%ev?'':`<text x="${X(i)}" y="${h-8}" text-anchor="middle">${esc(p.x)}</text>`).join('')}
+  <circle cx="${X(n)}" cy="${Y(a[n].r)}" r="5" fill="var(--p)" stroke="var(--bg)" stroke-width="2"/><text x="${X(n)+9}" y="${Y(a[n].r)+5}" fill="var(--ink)" font-weight="700" font-size="14">${pct(a[n].r)}</text>
+  ${a.map((p,i)=>{const s=n?(w-L-R)/n:w;return`<g class="hit" data-tip="${esc(`${p.l}: ${pct(p.r)}\n${p.t}`)}"><rect x="${X(i)-s/2}" y="0" width="${s}" height="${h}" fill="transparent"/><g class="v"><line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${h-B}" stroke="var(--mute)"/><circle cx="${X(i)}" cy="${Y(p.r)}" r="5" fill="var(--p)" stroke="var(--bg)" stroke-width="2"/></g></g>`}).join('')}</svg>`}}
+const ro=new ResizeObserver(()=>drawCharts());ro.observe($('#view'));
+
+const rollList=s=>{const q=low(ui.rq);return roster(s).filter(p=>(ui.rf==='all'||(mk(s,p.id).s||'U')===ui.rf)&&(!q||low(p.name+' '+p.code).includes(q)))};
+V.roll=id=>{
+  const s=sess(id);if(!s)return gone('That session no longer exists.');
+  const t=tally(s),l=rollList(s),dis=!canW||s.locked||s.cancelled?'disabled':'',w=W(),clock=org().clock;
+  return`<section class="band"><div class="in top"><div class="hd"><div><p class="m"><a href="#today" style="color:inherit">Today</a> / ${fmt(s.date,{weekday:'long',day:'numeric',month:'long'})}${s.start?', '+sTime(s):''}</p><h1>${esc(s.title||gname(s.group))}</h1></div>
+  <div class="row">${s.date===today()&&!dis?`<a class="b" href="#kiosk-${s.id}">${ic.scan}Kiosk</a>`:''}${canW?btn('lock',s.locked?'Unlock roll':'Lock roll','',s.id):''}${canW?icb('dlg',ic.dots,'Session options','session:'+s.id):''}</div></div>
+  <div class="tally">${s.cancelled?'This session is cancelled.':`<span><b>${t.P+t.L} of ${t.n}</b> attended</span>`+tallies(t)}${s.locked?'<span>Locked. Unlock to change marks.</span>':''}</div></div></section>
+  <div class="bar"><div class="in stack-g" style="gap:9px"><div class="row"><input type="search" id="rq" data-in="rq" value="${esc(ui.rq)}" placeholder="Find a name or code" aria-label="Find a name or code">${!dis?btn('rest',`Mark ${t.U||''} rest present`,'go',s.id,t.U?'':'disabled'):''}${!dis&&clock&&s.date===today()?btn('outall','Check all out','opt',s.id):''}${!dis?btn('dlg','Add someone','','walkin:'+s.id):''}</div>
+  <div class="chips" role="group" aria-label="Show">${[['all','All',t.n],['U','Not marked',t.U],...ST.map(k=>[k,SN(k),t[k]])].map(([k,n,c])=>`<button class="chip" data-act="rf" data-arg="${k}" aria-pressed="${ui.rf===k}">${esc(n)} ${c}</button>`).join('')}</div></div></div>
+  <div class="in roll" style="padding-bottom:40px">${l.map((p,i)=>{const m=mk(s,p.id),sub=[m.in?'In '+tm(m.in):'',m.out?'out '+tm(m.out):'',m.note||''].filter(Boolean).join(', ')||p.code||'';
+    return`<div class="li ${i===ui.cur?'cur':''}" data-k="${p.id}"><span class="av ${m.s||''}">${esc(ini(p.name))}</span><button class="who" data-act="dlg" data-arg="mark:${s.id}:${p.id}" title="Note and times"><b>${esc(p.name)}</b><small>${esc(sub)}${p.visitor?' Visitor':''}</small></button>
+    ${clock&&m.in&&!m.out&&s.date===today()&&!dis?btn('out','Check out','opt',s.id+':'+p.id):''}
+    <div class="seg" role="group" aria-label="${esc(p.name)}">${ST.map(k=>`<button class="${k}" data-act="mark" data-arg="${s.id}:${p.id}:${k}" aria-pressed="${m.s===k}" aria-label="${esc(SN(k))}" ${dis}><b>${esc(k==='E'?SN(k)[0]:k)}</b><span>${esc(SN(k))}</span></button>`).join('')}</div></div>`}).join('')||`<div class="empty">${t.n?'Nobody matches that filter.':`No ${esc(low(w.people))} belong to ${esc(gname(s.group))} yet.`}<div class="row">${t.n?btn('rfx','Clear filter'):btn('dlg','Import a list','go','import')+btn('dlg','Add someone','','walkin:'+s.id)}</div></div>`}
+  ${l.length&&!dis?'<p class="m opt" style="margin-top:16px">Keyboard: arrow keys to move, P, L, A or E to mark and go to the next person.</p>':''}</div>`;
+};
+const gone=t=>`<div class="in sec"><h1>Not found</h1><p style="margin:12px 0 20px">${esc(t)}</p><a class="b go" href="#today">Go to today</a></div>`;
+const heading=(h,sub,acts='')=>`<section class="band"><div class="in top"><div class="hd"><div><h1>${h}</h1>${sub?`<p class="m" style="margin-top:6px">${sub}</p>`:''}</div><div class="row">${acts}</div></div></div></section>`;
+
+V.people=()=>{
+  const w=W(),q=low(ui.q),arch=ui.gf==='~a',a=agg(addD(today(),-30),today()).P;
+  const all=(arch?Object.values(S.people).filter(p=>p.archived).sort((x,y)=>x.name.localeCompare(y.name)):people()).filter(p=>(!ui.gf||arch||(ui.gf==='~n'?!p.groups?.length:p.groups?.includes(ui.gf)))&&(!q||low([p.name,p.code,p.email,p.phone].join(' ')).includes(q)));
+  const lim=200*(1+ui.more);
+  return heading(esc(w.people),pl(people().length,'person','people')+' on the register',canW?btn('dlg','Add '+esc(low(w.person)),'go','person')+btn('dlg','Import','','import')+btn('badges','QR badges'):'')+
+  `<div class="bar"><div class="in row"><input type="search" id="pq" data-in="q" value="${esc(ui.q)}" placeholder="Search name, code, phone or email" aria-label="Search"><select id="gf" data-ch="gf" aria-label="Filter" style="flex:0 1 210px">${opts([['','All '+low(w.groups)],...groups().map(g=>[g.id,g.name]),['~n','In no '+low(w.group)],['~a','Archived']],ui.gf)}</select></div></div>
+  <div class="in" style="padding-bottom:40px">${all.slice(0,lim).map(p=>`<div class="li" data-k="${p.id}"><span class="av">${esc(ini(p.name))}</span><a class="who" href="#person-${p.id}"><b>${esc(p.name)}</b><small>${esc([p.code,...(p.groups||[]).map(gname)].filter(Boolean).join(', '))}${p.visitor?', visitor':''}</small></a><span style="text-align:right;line-height:1.3"><b>${a[p.id]?pct(rate(a[p.id])):'–'}</b><br><small>30 days</small></span></div>`).join('')||`<div class="empty">${people().length?'No one matches that search.':`Your ${esc(low(w.people))} will be listed here. Paste a list from a spreadsheet to add everyone at once.`}</div>`}${all.length>lim?`<p style="margin-top:16px">${btn('more',`Show more (${all.length-lim} left)`)}</p>`:''}</div>`;
+};
+V.person=id=>{
+  const p=S.people[id];if(!p)return gone('That person is no longer on the register.');
+  const h=history(id),c=zero();for(const r of h){const m=r.marks[id];c[m.s]++;if(m.in&&m.out>m.in)c.ms+=m.out-m.in}
+  const by={};for(const r of h)(by[r.date]??=[]).push(r.marks[id].s);
+  const ms=[];for(let i=2+ui.more*3;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(d)}
+  const first=Object.keys(S.months).sort()[0],older=first&&first<ds(ms[0]).slice(0,7);
+  return heading(esc(p.name),[p.code?'Code '+esc(p.code):'',...(p.groups||[]).map(g=>esc(gname(g))),p.archived?'Archived':'',p.visitor?'Visitor':''].filter(Boolean).join(', '),(p.code?btn('dlg','QR badge','','badge:'+id):'')+(canW?btn('dlg','Edit','go','person:'+id):''))+
+  `<div class="in sec" style="padding-top:8px"><div class="kp">${[['Attendance',pct(rate(c))],['Present',c.P],['Late',c.L],['Absent',c.A],[esc(SN('E')),c.E],...(c.ms?[['Hours logged',(c.ms/36e5).toFixed(1)]]:[])].map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+  ${p.phone||p.email||p.contact?`<p style="margin-top:22px">${[p.contact?esc(p.contact):'',p.phone?`<a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${esc(p.phone)}</a>`:'',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:''].filter(Boolean).join(', ')}</p>`:''}
+  <div class="row" style="margin:32px 0 14px"><h2 class="sp">Calendar</h2>${older?btn('older','Show earlier months'):''}</div><div class="cal">${ms.map(d=>{const y=d.getFullYear(),m=d.getMonth(),n=new Date(y,m+1,0).getDate();return`<div><b>${d.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><div class="mo">${DAYS.map(x=>`<span style="aspect-ratio:auto">${DN[x][0]}</span>`).join('')}${'<span></span>'.repeat((new Date(y,m,1).getDay()+6)%7)}${Array.from({length:n},(_,i)=>{const k=`${y}-${pad(m+1)}-${pad(i+1)}`,s=by[k]&&['A','L','E','P'].find(x=>by[k].includes(x));return`<span class="${s?'mk '+s:''}" ${s?`data-tip="${fmt(k)}: ${esc(by[k].map(SN).join(', '))}"`:''}>${i+1}</span>`}).join('')}</div></div>`}).join('')}</div>
+  <h2 style="margin:36px 0 8px">History</h2>${h.slice(0,60).map(r=>{const m=r.marks[id];return`<div class="li" data-k="${r.id}"><span class="mk ${m.s}">${esc(m.s==='E'?SN('E')[0]:m.s)}</span><a class="who" href="#roll-${r.id}"><b>${fmt(r.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><small>${esc([r.title||gname(r.group),m.in?'in '+tm(m.in):'',m.out?'out '+tm(m.out):'',m.note].filter(Boolean).join(', '))}</small></a><span>${esc(SN(m.s))}</span></div>`}).join('')||'<p class="empty">No marks yet.</p>'}${h.length>60?'<p class="m" style="margin-top:12px">Showing the latest 60. Export the full record from Reports.</p>':''}</div>`;
+};
+V.groups=()=>{const w=W(),a=agg(addD(today(),-30),today()).G;
+  return heading(esc(w.groups),'Each one has its own people and weekly schedule.',edit?btn('dlg','Add '+esc(low(w.group)),'go','group'):'')+`<div class="in" style="padding-bottom:40px">${groups().map(g=>{const n=people().filter(p=>p.groups?.includes(g.id)).length;return`<div class="li" data-k="${g.id}" style="padding-block:16px"><div class="who"><b style="font-size:19px">${esc(g.name)}</b><small>${pl(n,'person','people')}. ${(g.slots||[]).map(s=>`${DAYS.filter(d=>s.days.includes(d)).map(d=>DN[d]).join(', ')||'No days'} ${sTime(s)}`).join('; ')||'No weekly schedule'}</small></div><span class="opt" style="text-align:right;line-height:1.3"><b>${a[g.id]?pct(rate(a[g.id])):'–'}</b><br><small>30 days</small></span>${btn('gopeople','People','opt',g.id)}${edit?btn('dlg','Edit','','group:'+g.id):''}</div>`}).join('')||'<p class="empty">Nothing here yet. Add one to give your people a schedule.</p>'}</div>`};
+
+function repRange(){const t=today(),p=ui.preset;
+  if(p==='c')return[ui.from||addD(t,-30),ui.to||t];if(p==='w')return[addD(t,-((pd(t).getDay()+6)%7)),t];if(p==='m')return[t.slice(0,8)+'01',t];if(p==='y')return[t.slice(0,4)+'-01-01',t];
+  if(p==='lm'){const e=addD(t.slice(0,8)+'01',-1);return[e.slice(0,8)+'01',e]}return[addD(t,-(+p||30)+1),t]}
+function repRows(from,to){const P=agg(from,to,ui.rg).P;const r=Object.keys(P).filter(id=>S.people[id]).map(id=>({p:S.people[id],c:P[id],r:rate(P[id])}));
+  const f={name:x=>low(x.p.name),rate:x=>x.r??2,P:x=>x.c.P,L:x=>x.c.L,A:x=>x.c.A,E:x=>x.c.E,ms:x=>x.c.ms}[ui.sort]||(x=>x.r??2);
+  return r.sort((a,b)=>{const x=f(a),y=f(b);return(x<y?-1:x>y?1:0)*ui.dir||a.p.name.localeCompare(b.p.name)})}
+V.reports=()=>{
+  const w=W(),[from,to]=repRange();if(mode==='cloud')range(from,to);
+  const a=agg(from,to,ui.rg),c=a.T,rolls=rollsIn(from,to,ui.rg),n=ST.reduce((s,k)=>s+c[k],0),span=(pd(to)-pd(from))/864e5,tr=trend(from,to,ui.rg,span>45?7:1),rows=repRows(from,to),ck=c.ms>0;
+  const load=mode==='cloud'&&Object.keys(S.months).some(m=>m>=from.slice(0,7)&&m<=to.slice(0,7)&&!got[m]);
+  const G=Object.entries(a.G).map(([id,x])=>[gname(id),rate(x),x]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1]);
+  const wd={};for(const d in a.D){const o=wd[pd(d).getDay()]??=zero();for(const s of ST)o[s]+=a.D[d][s]}
+  const bars=l=>l.map(([nm,r,x])=>`<div class="hb" data-tip="${esc(`${nm}: ${x.P+x.L} attended, ${x.A} absent`)}"><span>${esc(nm)}</span><div><i style="width:${r*100}%"></i></div><b>${pct(r)}</b></div>`).join('');
+  const th=(k,l,cl='n')=>`<th class="${cl}" aria-sort="${ui.sort===k?(ui.dir>0?'ascending':'descending'):'none'}"><button data-act="sort" data-arg="${k}">${esc(l)}${ui.sort===k?(ui.dir>0?' ↑':' ↓'):''}</button></th>`;
+  return`<section class="band"><div class="in top"><div class="hd"><div><p class="m">${fmt(from,{day:'numeric',month:'long',year:'numeric'})} to ${fmt(to,{day:'numeric',month:'long',year:'numeric'})}</p><h1>${load?'Loading…':n?pct(rate(c))+' attendance':'No marks in this period'}</h1></div><div class="row">${n?btn('dlg',ic.dl+'Export','go','export'):''}</div></div>
+  <div class="kp">${[['Sessions',rolls.length],['Present',c.P],['Late',c.L],['Absent',c.A],[SN('E'),c.E],...(ck?[['Hours logged',Math.round(c.ms/36e5).toLocaleString()]]:[])].map(([l,v])=>`<div><b>${v.toLocaleString()}</b><small>${esc(l)}</small></div>`).join('')}</div></div></section>
+  <div class="bar"><div class="in row"><select id="rp" data-ch="preset" aria-label="Period" style="flex:1 1 150px">${opts([['w','This week'],['m','This month'],['lm','Last month'],['30','Last 30 days'],['90','Last 90 days'],['y','This year'],['c','Custom dates']],ui.preset)}</select>${ui.preset==='c'?`<input type="date" id="rfrom" data-ch="from" aria-label="From" value="${from}" style="flex:1 1 140px;width:auto"><input type="date" id="rto" data-ch="to" aria-label="To" value="${to}" style="flex:1 1 140px;width:auto">`:''}<select id="rg" data-ch="rg" aria-label="${esc(w.group)}" style="flex:1 1 150px">${groupOpts(ui.rg,'All '+low(w.groups))}</select>
+  <div class="chips">${[['sum','Summary'],['reg','Register']].map(([k,l])=>`<button class="chip" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab===k}">${l}</button>`).join('')}</div></div></div>
+  <div class="in sec">${!n?`<p class="empty">${load?'Fetching those months.':'Choose a longer period, or take a roll first.'}</p>`:ui.tab==='reg'?register(rolls,rows):`<div class="cols"><section><h2>${span>45?'Attendance by week':'Attendance by day'}</h2>${tr.length>1?`<div class="chart" data-chart="${esc(JSON.stringify(tr))}"></div>`:'<p class="empty">Needs at least two days of rolls.</p>'}</section><section><h2>${ui.rg||G.length<2?'By weekday':'By '+esc(low(w.group))}</h2><div style="margin-top:10px">${bars(ui.rg||G.length<2?DAYS.filter(d=>wd[d]&&rate(wd[d])!=null).map(d=>[pd(addD('2026-01-04',d)).toLocaleDateString(undefined,{weekday:'long'}),rate(wd[d]),wd[d]]):G)}</div></section></div>
+  <h2 style="margin:36px 0 8px">By ${esc(low(w.person))}</h2><div class="scroll"><table><thead><tr>${th('name','Name','')}${th('rate','Rate')}${ST.map(k=>th(k,SN(k))).join('')}${ck?th('ms','Hours'):''}</tr></thead><tbody>${rows.slice(0,200*(1+ui.more)).map(x=>`<tr data-k="${x.p.id}"><td><a href="#person-${x.p.id}">${esc(x.p.name)}</a></td><td class="n"><b>${pct(x.r)}</b></td>${ST.map(k=>`<td class="n">${x.c[k]}</td>`).join('')}${ck?`<td class="n">${(x.c.ms/36e5).toFixed(1)}</td>`:''}</tr>`).join('')}</tbody></table></div>${rows.length>200*(1+ui.more)?`<p style="margin-top:14px">${btn('more','Show more')}</p>`:''}
+  <p class="m" style="margin-top:18px">Attendance is present plus late, divided by present, late and absent. ${esc(SN('E'))} does not count for or against anyone.</p>`}</div>`;
+};
+function register(rolls,rows){const cols=rolls.slice(-40),r=rows.slice().sort((a,b)=>a.p.name.localeCompare(b.p.name)),st=r.length<=200?'st':'';
+  return`${rolls.length>40?`<p class="m" style="margin-bottom:12px">Showing the latest 40 of ${rolls.length} sessions. The register export has all of them.</p>`:''}<div class="scroll reg"><table><thead><tr><th class="name ${st}">Name</th>${cols.map(c=>`<th data-tip="${esc((c.title||gname(c.group))+', '+fmt(c.date))}">${pd(c.date).getDate()}<br>${pd(c.date).toLocaleDateString(undefined,{month:'short'})}</th>`).join('')}</tr></thead><tbody>${r.slice(0,300).map(x=>`<tr data-k="${x.p.id}"><td class="name ${st}">${esc(x.p.name)}</td>${cols.map(c=>{const s=c.marks?.[x.p.id]?.s;return`<td>${s?`<span class="mk ${s}" title="${esc(SN(s))}">${esc(s==='E'?SN('E')[0]:s)}</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>${r.length>300?'<p class="m">Showing the first 300 people. The export has everyone.</p>':''}`}
+
+V.setup=()=>{const o=org(),w=W(),dis=edit?'':'disabled';
+  return heading('Setup',mode==='local'?'Nothing is sent anywhere. Records stay on this device until you export and clear them.':mode==='demo'?'You are in the sample register.':'Records are shared with everyone who can open this page as a Contributor.')+
+  `<div class="in sec"><div class="cols"><form data-form="org" class="stack-g" data-raw><h2>Organization</h2>${edit?'':'<p class="m">Only editors can change these.</p>'}
+  <label class="f">Name<input id="o-name" name="name" required maxlength="80" value="${esc(o.name)}" ${dis}></label>
+  <label class="f">Type<select id="o-type" name="type" ${dis}>${opts(Object.entries(TYPES).map(([k,t])=>[k,t.label]),o.type)}</select><small class="m" style="margin-top:4px">Sets the words used in the app. Leave the boxes below empty to use the usual ones.</small></label>
+  <div class="two">${[['person','One person'],['people','Several people'],['group','One group'],['groups','Several groups'],['E','Excused mark']].map(([k,l])=>`<label class="f">${l}<input id="o-w-${k}" name="w_${k}" maxlength="24" placeholder="${esc((TYPES[o.type]||TYPES.other)[k])}" value="${esc(o.words?.[k]||'')}" ${dis}></label>`).join('')}</div>
+  <label class="ck"><input type="checkbox" id="o-clock" name="clock" ${o.clock?'checked':''} ${dis}><span>Record check-in and check-out times, and add up hours</span></label>
+  <div class="two"><label class="f">Late after (minutes)<input id="o-late" type="number" min="0" max="240" name="late" value="${o.late??10}" ${dis}></label><label class="f">Follow up after absences in a row<input id="o-streak" type="number" min="1" max="30" name="streak" value="${o.streak||3}" ${dis}></label><label class="f">Follow up below attendance (%)<input id="o-min" type="number" min="0" max="100" name="minRate" value="${o.minRate??80}" ${dis}></label><label class="f">Kiosk exit code<input id="o-exit" name="exit" inputmode="numeric" maxlength="8" placeholder="None" value="${esc(o.exit||'')}" ${dis}></label></div>
+  <p class="m">The exit code keeps visitors from wandering out of the kiosk. It is not a password.</p>${edit?'<button class="b go" type="submit">Save changes</button>':''}</form>
+  <div class="stack-g" style="align-content:start;gap:30px"><section class="stack-g"><h2>Your data</h2><p>A backup holds everything: people, groups, settings and every roll. Keep one somewhere safe, or use it to move to another copy of this app.</p><div class="row">${btn('backup',ic.dl+'Download backup')}${edit&&mode!=='demo'?`<label class="b"><input type="file" id="s-file" accept=".json" data-file="restore" hidden>Restore a backup</label>`:''}</div></section>
+  ${mode==='local'?`<section class="stack-g"><h2>Finish and export</h2><p>Download the attendance record, then clear it from this device.</p><div>${btn('dlg','Finish and export','go','finish')}</div></section>`:''}
+  ${installable()?`<section class="stack-g"><h2>Install the app</h2>${prompt_?`<p>Get an icon on your home screen. It opens full screen and works without internet.</p><div>${btn('install','Install')}</div>`:`<p>${iOS?'In Safari, tap the Share button, then Add to Home Screen.':'Open your browser’s menu and choose Install app or Add to Home screen.'} It then opens full screen and works without internet.</p>`}</section>`:''}
+  ${mode==='cloud'?`<section class="stack-g"><h2>Who can use it</h2><p>Share this page from its Share button. Contributors can take roll and edit people. Editors can also change groups and setup. Viewers cannot see names or records.</p></section>`:''}
+  ${edit&&mode!=='demo'?`<section class="stack-g"><h2>Start over</h2><p>Erase every person, group and roll. This cannot be undone, so download a backup first.</p><div>${btn('dlg','Erase everything','bad','erase')}</div></section>`:''}</div></div></div>`};
+
+/* ---------- kiosk ---------- */
+const kio={done:null,q:'',cam:null,last:'',lastT:0};
+V.kiosk=id=>{const s=id&&sess(id);if(id&&!s)return gone('That session no longer exists.');
+  const q=low(kio.q.trim()),hits=q.length>1&&!/^\d+$/.test(q)?(s?roster(s):people()).filter(p=>low(p.name).includes(q)).slice(0,5):[],d=kio.done,t=s&&tally(s);
+  return`<div class="kio"><div class="row"><b class="sp">${esc(org().name)}${s?', '+esc(s.title||gname(s.group)):''}</b>${s?`<span>${t.P+t.L} of ${t.n} in</span>`:''}${btn('kexit','Exit')}</div>
+  <main><time id="clock">${tm(Date.now())}</time>${d?`<div class="ok ${d.cls||''}" role="status"><h1>${esc(d.h)}</h1><p style="font-size:20px;margin-top:8px">${esc(d.p)}</p>${d.undo?`<p style="margin-top:14px"><button class="b" style="color:#11162a;border-color:#9aa0b0" data-act="kundo">That’s not me, undo</button></p>`:''}</div>`:''}
+  <form data-form="kiosk"><label class="f" style="font-size:20px">Enter your code or name<input id="kq" data-in="kq" value="${esc(kio.q)}" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:12px"></label></form>
+  ${hits.map(p=>`<button class="hit1" data-k="${p.id}" data-act="kpick" data-arg="${p.id}">${esc(p.name)}<small>${s&&mk(s,p.id).s?esc(SN(mk(s,p.id).s)):'Tap to check in'}</small></button>`).join('')}
+  <div id="cam" data-raw></div><div class="row" style="justify-content:center">${btn('cam',ic.scan+(kio.cam?'Stop camera':'Scan QR badge'))}${kio.cam?btn('flip','Switch camera'):''}</div></main></div>`};
+function kFind(p,id){ // which of today's sessions does this person mean?
+  if(id)return sess(id);
+  const l=sessionsOn(today()).filter(s=>!s.cancelled&&!s.locked&&p.groups?.includes(s.group)),now=hm(Date.now());
+  return l.find(s=>mk(s,p.id).in&&!mk(s,p.id).out)||l.find(s=>!mk(s,p.id).s&&(!s.end||s.end>=now))||l.find(s=>!s.end||s.end>=now)||l[l.length-1]}
+let kt=0;
+function check(p){
+  const id=route().slice(6),show=(h,m,cls,undo)=>{kio.done={h,p:m,cls,undo};kio.q='';const el=$('#kq');if(el)el.value='';clearTimeout(kt);kt=setTimeout(()=>{kio.done=null;draw()},6000);beep(cls!=='no');draw();$('#kq')?.focus()};
+  if(!p)return show('Not found','Check the code, or type your name instead.','no');
+  const s=kFind(p,id);if(!s)return show(`Hi, ${p.name}`,'You have no session today. Please see the desk.','no');
+  if(s.locked||s.cancelled)return show('Check-in is closed','This session is no longer taking check-ins.','no');
+  const m=mk(s,p.id),now=Date.now(),old={[p.id]:{s:'',in:0,out:0,...m}},undo=()=>setMarks(s,old);
+  if(m.in&&(m.s==='P'||m.s==='L')){
+    if(!org().clock||m.out)return show(`Already done, ${p.name}`,m.out?`Checked out at ${tm(m.out)}.`:`Checked in at ${tm(m.in)}.`);
+    if(now-m.in<60000)return show(`You’re in, ${p.name}`,`Checked in at ${tm(m.in)}. Come back here when you leave.`);
+    setMarks(s,{[p.id]:{out:now}});const mins=Math.round((now-m.in)/60000);return show(`Goodbye, ${p.name}`,`Checked out at ${tm(now)} after ${Math.floor(mins/60)} h ${mins%60} min.`,'',undo)}
+  const late=isLate(s,now);setMarks(s,{[p.id]:{s:late?'L':'P',in:now,out:0}});
+  show(`Welcome, ${p.name}`,`${s.title||gname(s.group)}, checked in at ${tm(now)}${late?', marked late':''}.`,late?'L':'',undo);
+}
+let ac;function beep(ok){try{ac??=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?880:240;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.22);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.23)}catch{}}
+const script=src=>new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>j(new Error('load'));document.head.append(s)});
+const lib=(src,name)=>lib[name]??=script(`lib/${name}.js`).catch(()=>script('https://cdn.jsdelivr.net/npm/'+src)).then(()=>window[name]).catch(e=>{delete lib[name];throw e});
+function camStop(){kio.cam?.getTracks().forEach(t=>t.stop());kio.cam=null;const c=$('#cam');if(c)c.innerHTML=''}
+async function camStart(){
+  let st;try{
+    const jsQR=await lib('jsqr@1.4.0/dist/jsQR.js','jsQR');
+    st=await navigator.mediaDevices.getUserMedia({video:{facingMode:kio.face||'user',width:{ideal:1280}}});
+    if(!route().startsWith('kiosk')){st.getTracks().forEach(t=>t.stop());return}
+    kio.cam=st;draw();const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=st;if((kio.face||'user')==='user')v.style.transform='scaleX(-1)';$('#cam').replaceChildren(v);await v.play();
+    const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+    const tick=()=>{if(kio.cam!==st)return;if(v.videoWidth){const k=Math.min(1,640/v.videoWidth);cv.width=v.videoWidth*k;cv.height=v.videoHeight*k;cx.drawImage(v,0,0,cv.width,cv.height);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height),now=Date.now();
+      if(r?.data&&(r.data!==kio.last||now-kio.lastT>5000)){kio.last=r.data;kio.lastT=now;check(byCode(r.data))}else if(r?.data)kio.lastT=now}setTimeout(tick,160)};tick();
+  }catch(e){st?.getTracks().forEach(t=>t.stop());kio.cam=null;draw();toast(e?.name==='NotFoundError'?'No camera was found. Codes and USB scanners still work.':'The camera isn’t available here. Typing a code or using a USB scanner still works.')}
+}
+setInterval(()=>{const c=$('#clock');if(c){const t=tm(Date.now());if(c.textContent!==t)c.textContent=t}},1000);

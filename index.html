@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Roll call attendance</title>
+<meta name="claude:search" content="Attendance tracker for any organization: company, school, church, club or event. People set up groups with weekly schedules, take roll with present, late, absent and excused marks, run a self check-in kiosk with ID codes or QR badges, follow up on absences, and export reports as CSV. Cobalt blue and white, with a board of name tiles that fill in as people arrive. Also called a register, time clock, sign-in sheet or attendance app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#10121b);--ink:light-dark(#11162a,#eef0f7);--mute:light-dark(#575d70,#a2a8bb);--line:light-dark(#dcdee6,#2c3042);--soft:light-dark(#f3f3f1,#1a1d2a);--card:light-dark(#fff,#171a26);
+--band:light-dark(#1b3fc4,#172c86);--band2:light-dark(#1735a8,#12236d);--link:light-dark(#1b3fc4,#93abff);
+--p:light-dark(#1f5fe0,#4d86f5);--l:#f2a600;--a:light-dark(#d92d23,#ef5a4f);--e:light-dark(#747a8b,#8b91a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+#view{flex:1 0 auto}
+.in{width:100%;max-width:1240px;margin-inline:auto;padding-inline:max(16px,3vw)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
+h2{font-size:22px;line-height:1.2;font-weight:700}h3{font-size:17px;font-weight:700}
+a{color:var(--link)}small,.m{color:var(--mute);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--l);outline-offset:2px}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font-weight:700;border:1.5px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink);white-space:nowrap}
+.b:hover{border-color:var(--ink)}.b.go{background:var(--band);border-color:var(--band);color:#fff}.b.go:hover{background:var(--band2)}
+.b.bad{color:var(--a)}.b:disabled{opacity:.45;cursor:default}
+.band .b{background:transparent;color:#fff;border-color:#ffffff66}.band .b:hover{border-color:#fff}.band .b.go{background:#fff;color:#1735a8;border-color:#fff}
+.b svg,nav svg,.ic svg{width:20px;height:20px;flex:none}
+input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--card)}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--p);flex:none}
+label.f{display:block;font-weight:700;font-size:15px}label.f>input,label.f>select,label.f>textarea{margin-top:5px;font-weight:400;font-size:16px}
+label.f small{font-weight:400;display:block}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.band{background:var(--band);color:#fff}.band small,.band .m{color:#d3dcff}
+header{background:var(--band);color:#fff;--claude-color:#fff;--claude-background:transparent}
+header .in{display:flex;align-items:center;gap:6px;min-height:60px}
+.org{font-weight:800;font-size:17px;display:flex;align-items:center;gap:10px;margin-right:auto;overflow:hidden;color:#fff;text-decoration:none}
+.org span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.org svg{width:28px;height:28px;flex:none}
+nav{display:flex;gap:2px}nav a{display:flex;align-items:center;gap:7px;color:#d3dcff;text-decoration:none;font-weight:700;font-size:15px;height:44px;padding:0 12px;border-radius:8px}
+nav a svg{display:none}nav a:hover{color:#fff}nav a[aria-current]{background:var(--band2);color:#fff}
+.note{background:var(--l);color:#231800;font-weight:500;font-size:15px}.note .in{display:flex;gap:4px 14px;padding-block:9px;align-items:center;flex-wrap:wrap}.note button{font-weight:800;text-decoration:underline;min-height:32px}
+.top{padding-block:clamp(16px,2.6vw,30px) clamp(22px,3vw,36px)}
+.hd{display:flex;gap:14px 20px;align-items:flex-end;flex-wrap:wrap}.hd>div:first-child{flex:1 1 300px}
+.ic{width:44px;height:44px;display:inline-grid;place-items:center;border-radius:8px;border:1.5px solid var(--line);flex:none}.band .ic{border-color:#ffffff66;color:#fff}.ic:hover{border-color:currentColor}
+.sec{padding-block:clamp(24px,3.4vw,44px)}
+.stack-g{display:grid;gap:14px}
+/* board */
+.tally{display:flex;gap:6px 22px;flex-wrap:wrap;margin-top:12px;font-weight:500}.tally b{font-weight:800}
+.tally i,.sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:26px 34px;margin-top:26px}
+.sess{display:flex;flex-direction:column;gap:12px;border-top:2px solid #ffffff55;padding-top:12px}
+.sess h2{color:#fff}.sess h2 a{color:inherit;text-decoration:none}.sess h2 a:hover{text-decoration:underline}
+.tiles{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;flex:1}
+.t{width:38px;height:38px;border-radius:6px;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff;border:1.5px solid #ffffff59}
+.tiles.sm .t{width:16px;height:16px;border-radius:3px;font-size:0}
+.t.P,i.P{background:#fff;color:#1735a8;border-color:#fff}.t.L,i.L{background:#ffbf1f;color:#2b1c00;border-color:#ffbf1f}.t.A,i.A{background:#ff6b5e;color:#2c0400;border-color:#ff6b5e}.t.E,i.E{background:#8ea3ee;color:#0c1a55;border-color:#8ea3ee}i.U{border:1.5px solid #ffffffa0}
+.big{font-size:clamp(20px,2.2vw,26px);font-weight:800}
+/* roll */
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1.5px solid var(--line);padding-block:10px}
+.bar .row>input{flex:1 1 170px;width:auto}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px}.chip{min-height:40px;padding:0 13px;border-radius:20px;border:1.5px solid var(--line);font-weight:700;font-size:15px;white-space:nowrap;flex:none}.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.li{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.li.cur{box-shadow:0 0 0 2px var(--p);border-radius:6px}
+.li .who{flex:1;color:inherit;text-decoration:none;text-align:left;line-height:1.3}.who b{display:block;font-weight:700;overflow-wrap:anywhere}button.who:hover b,a.who:hover b{text-decoration:underline}
+.av{width:40px;height:40px;border-radius:7px;background:var(--soft);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.av.P{background:var(--p);color:#fff}.av.L{background:var(--l);color:#231800}.av.A{background:var(--a);color:#fff}.av.E{background:var(--e);color:#fff}
+.seg{display:flex;gap:4px;flex:none}.seg button{width:44px;height:44px;border-radius:7px;border:1.5px solid var(--line);font-weight:800;font-size:15px}.seg span{display:none}
+.seg button:hover{border-color:var(--ink)}.seg button[aria-pressed=true]{color:#fff;border-color:transparent}
+.seg .P[aria-pressed=true]{background:light-dark(#1f5fe0,#2f6be6)}.seg .L[aria-pressed=true]{background:var(--l);color:#231800}.seg .A[aria-pressed=true]{background:light-dark(#d92d23,#d23c31)}.seg .E[aria-pressed=true]{background:light-dark(#666c7d,#666c7d)}
+@media(min-width:900px){.seg button{width:auto;padding:0 14px}.seg span{display:inline}.seg b{display:none}}
+.seg button:disabled{cursor:default;opacity:.55}.seg button[aria-pressed=true]:disabled{opacity:1}
+/* data */
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:18px 28px;margin-top:22px}.kp div b{display:block;font-size:clamp(28px,3.6vw,42px);line-height:1.05;font-weight:800}.kp small{font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px 48px}
+.hb{display:grid;grid-template-columns:minmax(90px,34%) minmax(0,1fr) 52px;gap:12px;align-items:center;padding:7px 0}.hb i{display:block;height:18px;border-radius:0 4px 4px 0;background:var(--p)}.hb b{text-align:right}
+.chart{height:230px;position:relative}.chart svg{display:block;width:100%;height:100%;font-size:13px;fill:var(--mute)}
+.hit .v{opacity:0}.hit:hover .v{opacity:1}
+#tip{position:fixed;z-index:99;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;padding:6px 10px;border-radius:6px;max-width:240px;white-space:pre-line}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font-size:14px;color:var(--mute);font-weight:700;white-space:nowrap}td,th{padding:9px 10px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+th button{font-weight:700;min-height:32px}.reg td,.reg th{padding:5px 4px;text-align:center}.reg .name{text-align:left;white-space:nowrap;padding-right:14px;background:var(--bg)}.reg .name.st{position:sticky;left:0;z-index:1;max-width:42vw;overflow:hidden;text-overflow:ellipsis}
+.mk{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:5px;font-weight:800;font-size:13px}.mk.P{background:var(--p);color:#fff}.mk.L{background:var(--l);color:#231800}.mk.A{background:var(--a);color:#fff}.mk.E{background:var(--e);color:#fff}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:26px}.mo{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}.mo span{aspect-ratio:1;display:grid;place-items:center;border-radius:5px;font-size:13px;color:var(--mute)}.mo .mk{width:auto;height:auto;color:#fff}.mo .mk.L{color:#231800}
+.empty{padding:28px 0;color:var(--mute);max-width:60ch}.empty .row{margin-top:14px}
+/* dialog */
+dialog{border:0;border-radius:14px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100% - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 70px #0007}dialog::backdrop{background:#0a0f24a8}
+dialog form,dialog .box{padding:22px;display:grid;gap:16px}.err{color:var(--a);font-weight:700}
+.days{display:flex;gap:5px;flex-wrap:wrap}.days label{position:relative}.days input{position:absolute;opacity:0;inset:0;width:100%!important;height:100%}.days span{display:grid;place-items:center;min-width:44px;height:44px;border-radius:8px;border:1.5px solid var(--line);font-weight:700;font-size:14px}.days input:checked+span{background:var(--band);color:#fff;border-color:var(--band)}.days input:focus-visible+span{outline:3px solid var(--l);outline-offset:2px}
+.slot{display:grid;gap:10px;padding:12px;background:var(--soft);border-radius:10px}.pick{max-height:230px;overflow:auto;border:1.5px solid var(--line);border-radius:8px;padding:4px 12px}.pick label,.ck{display:flex;gap:10px;align-items:center;min-height:42px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 8px 6px 16px;display:flex;gap:12px;align-items:center;min-height:48px;width:max-content;max-width:calc(100vw - 24px);font-weight:500}#toast button{font-weight:800;text-decoration:underline;padding:0 10px;min-height:40px}
+/* welcome */
+.wel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));flex:1}.wel>div{padding:clamp(24px,4.4vw,64px) max(16px,4vw)}
+.wel .art{display:grid;grid-template-columns:repeat(8,1fr);gap:clamp(5px,.7vw,10px);margin-top:34px;max-width:640px}.wel .art .t{width:auto;height:auto;aspect-ratio:1;font-size:clamp(13px,1.3vw,18px)}@media(max-width:760px){.wel .art .t:nth-child(n+17){display:none}}
+header :not(:defined){display:none}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;border:0;padding:0;margin:0}.types label{position:relative}.types input{position:absolute;opacity:0}.types span{display:grid;place-items:center;min-height:52px;border:1.5px solid var(--line);border-radius:8px;font-weight:700}.types input:checked+span{background:var(--band);border-color:var(--band);color:#fff}.types input:focus-visible+span{outline:3px solid var(--l)}
+legend{font-weight:700;font-size:15px;padding:0;margin-bottom:5px}fieldset{border:0;padding:0;margin:0}
+/* kiosk */
+.kio{position:fixed;inset:0;z-index:20;background:var(--band);color:#fff;overflow:auto;display:flex;flex-direction:column;padding:16px max(16px,4vw)}
+.kio main{margin:auto;width:min(100%,620px);display:grid;gap:18px;text-align:center;padding-block:16px}.kio time{font-size:clamp(56px,13vw,120px);font-weight:800;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kio input{min-height:72px!important;font-size:28px;text-align:center;background:#fff!important;color:#11162a;border:0!important}
+.kio .hit1{display:flex;align-items:center;gap:14px;background:var(--band2);border-radius:10px;padding:12px 16px;text-align:left;font-weight:700;font-size:19px;width:100%}.kio .hit1 small{margin-left:auto}
+.ok{background:#fff;color:#11162a;border-radius:14px;padding:26px}.ok h1{color:#1735a8}.ok.L h1{color:#8a5a00}.ok.no h1{color:#b3231a}.ok small{color:#575d70}
+#cam video{width:100%;max-height:44vh;border-radius:14px;background:#000;object-fit:cover;display:block}
+@media(max-width:760px){header claude-comment,header claude-people{display:none}
+nav{position:fixed;inset:auto 0 0;z-index:15;background:var(--card);border-top:1.5px solid var(--line);justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}nav a{flex-direction:column;gap:1px;font-size:13px;height:52px;padding:4px 6px;color:var(--mute);flex:1;justify-content:center}nav a svg{display:block}nav a:hover{color:var(--ink)}nav a[aria-current]{background:none;color:var(--link)}
+body.app{padding-bottom:64px}#toast{bottom:76px}.hd .row .b{flex:1 1 auto}}
+@media(max-width:600px){.bar{position:static}.bar .row>.b{flex:1 1 auto;padding:0 10px;font-size:15px}.opt{display:none}.li{gap:9px}.roll .av{display:none}}
+@media print{header,nav,.bar,#toast,.b,.note{display:none!important}}
+</style></head><body>
+<header id="hdr" hidden><div class="in"><a class="org" href="#today"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#fff"/><path d="M7.5 14.5l4.5 4.5 8.5-10" fill="none" stroke="#1b3fc4" stroke-width="3.6"/></svg><span id="orgname"></span></a><nav id="nav" aria-label="Main"></nav><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div></header>
+<div id="note" class="note" hidden></div>
+<div id="view" style="display:flex;flex-direction:column"><div class="in sec"><p>Opening the register…</p></div></div>
+<dialog id="dlg"></dialog><div id="toast" role="status" hidden></div><div id="tip" hidden></div>
+<script>
+{
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+const today=()=>ds(new Date());
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const fmt=(s,o)=>pd(s).toLocaleDateString(undefined,o||{weekday:'short',day:'numeric',month:'short'});
+const at=(date,hm)=>{const d=pd(date),[h,m]=hm.split(':').map(Number);d.setHours(h,m,0,0);return d.getTime()};
+const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const clk=s=>s?tm(at('2026-01-01',s)):'';
+const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
+const isO=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const merge=(a,b)=>{const o={...a};for(const k in b)o[k]=isO(b[k])&&isO(o[k])?merge(o[k],b[k]):b[k];return o};
+const ini=n=>{const w=String(n||'?').trim().split(/\s+/);return ((w[0]?.[0]||'')+(w.length>1?w[w.length-1][0]:w[0]?.[1]||'')).toUpperCase()};
+const pct=r=>r==null?'–':Math.round(r*100)+'%';
+const pl=(n,one,many)=>`${n} ${n===1?one:many}`;
+const low=s=>String(s||'').toLowerCase();
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const DAYS=[1,2,3,4,5,6,0],DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const I=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ic={today:I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'),people:I('<circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M19 14c2 1 3 3 3 6"/>'),groups:I('<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/>'),reports:I('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'),setup:I('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),l:I('<path d="M15 5l-7 7 7 7"/>'),r:I('<path d="M9 5l7 7-7 7"/>'),scan:I('<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10"/>'),dl:I('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>'),dots:I('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>'),x:I('<path d="M6 6l12 12M18 6L6 18"/>')};
+
+/* ---------- vocabulary: one app, five kinds of organization ---------- */
+const TYPES={
+ company:{label:'Company',person:'Employee',people:'Employees',group:'Team',groups:'Teams',session:'Shift',E:'On leave',clock:true,first:'All staff',days:[1,2,3,4,5],start:'09:00',end:'18:00',late:10},
+ school:{label:'School',person:'Student',people:'Students',group:'Class',groups:'Classes',session:'Class',E:'Excused',clock:false,first:'Grade 7',days:[1,2,3,4,5],start:'07:30',end:'16:00',late:10},
+ church:{label:'Church',person:'Member',people:'Members',group:'Gathering',groups:'Gatherings',session:'Service',E:'Excused',clock:false,first:'Sunday worship',days:[0],start:'09:00',end:'11:00',late:15},
+ club:{label:'Club or team',person:'Member',people:'Members',group:'Squad',groups:'Squads',session:'Practice',E:'Excused',clock:false,first:'First squad',days:[2,4],start:'17:00',end:'19:00',late:10},
+ other:{label:'Other',person:'Person',people:'People',group:'Group',groups:'Groups',session:'Session',E:'Excused',clock:false,first:'Everyone',days:[1],start:'09:00',end:'10:00',late:10}};
+const ST=['P','L','A','E'];
+const org=()=>S.org.main;
+const W=()=>({...(TYPES[org()?.type]||TYPES.other),...(org()?.words||{})});
+const SN=s=>({P:'Present',L:'Late',A:'Absent',E:W().E,U:'Not marked'}[s]);
+
+/* ---------- store: shared database, this device, or an in-memory sample ---------- */
+const KINDS=['org','groups','people','months','rolls'];
+const blank=()=>({org:{},groups:{},people:{},months:{},rolls:{}});
+let raw=blank(),cr=blank(),S=blank(),cLoaded=false,mode='none',db=null,edit=true,canW=true,loadedOrg=false,stale=false,ver=0,byDate={};
+const got={};const pend={},fly={},subs={};let running=0;
+const LK='rollcall.v1';
+const path=(k,id)=>k==='org'?'org/main':k==='months'?'rolls/'+id:k==='rolls'?`rolls/${id.slice(0,7)}/items/${id}`:k+'/'+id;
+function apply(o,id,op){if(op.del)delete o[id];else if(op.set)o[id]=op.set;else o[id]=merge(o[id]||op.base||{},op.patch)}
+function resync(k){
+  const o={...raw[k]};
+  if(mode==='cloud')for(const q of[fly,pend])for(const key in q){const i=key.indexOf('|');if(key.slice(0,i)===k)apply(o,key.slice(i+1),q[key])}
+  S[k]=o;ver++;
+  if(k==='rolls'){byDate={};for(const id in o){const r=o[id];if(r&&r.date)(byDate[r.date]??=[]).push(r)}}
+}
+function combine(a,b){if(!a||b.set||b.del)return b;if(a.set)return{set:merge(a.set,b.patch)};if(a.del)return{set:merge(b.base||{},b.patch)};return{patch:merge(a.patch,b.patch),base:a.base||b.base}}
+function commit(k,id,op){
+  if(k==='rolls'&&!op.del&&!S.months[id.slice(0,7)])commit('months',id.slice(0,7),{set:{m:id.slice(0,7)}});
+  if(mode!=='cloud'){apply(raw[k],id,op);resync(k);persist()}
+  else{const key=k+'|'+id;pend[key]=combine(pend[key],op);resync(k);pump()}
+  draw();
+}
+let pt=0;function persist(){if(mode!=='local'||pt)return;pt=setTimeout(()=>{pt=0;if(!ls.set(LK,raw))toast('This browser would not save the last change. Download a backup from Setup.')},60)}
+addEventListener('pagehide',()=>{if(mode==='local'&&pt)ls.set(LK,raw)});
+addEventListener('storage',e=>{if(mode==='local'&&e.key===LK&&e.newValue){try{raw={...blank(),...JSON.parse(e.newValue)};KINDS.forEach(resync);draw()}catch{}}});
+function pump(){for(const key in pend){if(running>=5)return;if(!fly[key])send(key)}}
+async function send(key){
+  const i=key.indexOf('|'),k=key.slice(0,i),id=key.slice(i+1),op=pend[key],known=!!cr[k][id];
+  delete pend[key];fly[key]=op;running++;
+  try{
+    for(let n=0;;n++)try{await put(k,id,op,known);break}
+      catch(e){if(n<5&&(e?.code==='resource_exhausted'||(e?.code==='unavailable'&&n<2)))await wait(400*2**n+Math.random()*300);else throw e}
+    cr[k]={...cr[k]};apply(cr[k],id,op);
+  }catch(e){
+    toast(e?.code==='quota_exceeded'?'Storage is full, so that change was not saved. Delete old records in Setup.':e?.code==='invalid_argument'?'You don’t have permission to make that change. It was not saved.':'That change was not saved. Check your connection and try again.');
+  }finally{delete fly[key];running--;cloudSync(k);draw();pump()}
+}
+const cloudSync=k=>{if(mode==='cloud')resync(k)};
+async function put(k,id,op,known){
+  const d=db.doc(path(k,id));
+  if(op.del)return d.delete();
+  if(op.set)return d.set(op.set);
+  if(!known&&op.base){ // first mark on a new roll: create without overwriting another device's first mark
+    let made=false;
+    try{await d.acquire({holder:TAB,ttlMs:1000,data:op.base});made=true}catch(e){if(e?.code==='resource_exhausted'||e?.code==='unavailable')throw e}
+    if(!made&&!(await d.get()).exists)return d.set(merge(op.base,op.patch));
+  }
+  return d.update(op.patch);
+}
+const TAB=uid();
+function listen(q,on){return new Promise(res=>{q.onSnapshot(s=>{on(s);if(!s.metadata.fromCache)res();draw()},e=>{res();stale=true;draw()})})}
+const objs=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+function month(m){
+  if(mode!=='cloud')return Promise.resolve();
+  return subs[m]??=listen(db.collection(`rolls/${m}/items`),s=>{const o={};for(const id in cr.rolls)if(!id.startsWith(m))o[id]=cr.rolls[id];cr.rolls=Object.assign(o,objs(s));if(!s.metadata.fromCache)got[m]=1;cloudSync('rolls')});
+}
+function range(from,to){const ps=[];let[y,m]=from.split('-').map(Number);const end=to.slice(0,7);for(;;){const k=y+'-'+pad(m);if(k>end)break;if(S.months[k]||k===today().slice(0,7))ps.push(month(k));if(++m>12){m=1;y++}}return Promise.all(ps)}
+const allMonths=()=>Promise.all(Object.keys(S.months).map(month));
+async function openCloud(){
+  mode='cloud';raw=cr;
+  const t=setTimeout(()=>{stale=true;draw()},10000);
+  listen(db.doc('org/main'),s=>{cr.org=s.exists?{main:s.data()}:{};if(s.exists||!s.metadata.fromCache){cLoaded=true;stale=false;clearTimeout(t);if(mode==='cloud')loadedOrg=true}cloudSync('org')});
+  month(today().slice(0,7));
+  for(const k of['groups','people'])listen(db.collection(k),s=>{cr[k]=objs(s);cloudSync(k)});
+  listen(db.collection('rolls'),s=>{cr.months=objs(s);cloudSync('months');for(const m in cr.months)if(m>=addD(today(),-62).slice(0,7))month(m)});
+}
+function openLocal(){mode='local';raw={...blank(),...(ls.get(LK)||{})};KINDS.forEach(resync);loadedOrg=true;draw()}
+
+/* ---------- attendance logic ---------- */
+let memoV=-1,memoC={};
+const memo=(k,f)=>{if(memoV!==ver){memoV=ver;memoC={}}return memoC[k]??=f()};
+const groups=()=>memo('g',()=>Object.values(S.groups).filter(g=>!g.archived).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})));
+const people=()=>memo('p',()=>Object.values(S.people).filter(p=>!p.archived).sort((a,b)=>a.name.localeCompare(b.name)));
+const gname=id=>S.groups[id]?.name||'Deleted '+low(W().group);
+function sessionsOn(date){return memo('s'+date,()=>{
+  const o={},dow=pd(date).getDay();
+  if(!org()?.closures?.[date])for(const g of groups())if(!g.from||date>=g.from)for(const s of g.slots||[])if(s.days.includes(dow)){const id=`${date}-${g.id}-${s.k}`;o[id]={id,date,group:g.id,start:s.start,end:s.end,isNew:true}}
+  for(const r of byDate[date]||[])o[r.id]={...r,isNew:false};
+  return Object.values(o).sort((a,b)=>(a.start||'').localeCompare(b.start||'')||gname(a.group).localeCompare(gname(b.group)));
+})}
+const sess=id=>sessionsOn(id.slice(0,10)).find(s=>s.id===id);
+const mk=(s,pid)=>s.marks?.[pid]||{};
+function roster(s){return memo('r'+s.id,()=>Object.values(S.people).filter(p=>mk(s,p.id).s||(!p.archived&&p.groups?.includes(s.group)&&(!p.joined||p.joined<=s.date))).sort((a,b)=>a.name.localeCompare(b.name)))}
+function tally(s){return memo('t'+s.id,()=>{const c={P:0,L:0,A:0,E:0,U:0,n:0};for(const p of roster(s)){c[mk(s,p.id).s||'U']++;c.n++}return c})}
+const baseOf=s=>{const{marks,isNew,...b}=s;return b};
+function setMarks(s,marks,msg){
+  const old={};for(const id in marks)old[id]={s:'',in:0,out:0,note:'',...mk(s,id)};
+  commit('rolls',s.id,{patch:{marks},base:baseOf(s)});
+  if(msg)toast(msg,()=>commit('rolls',s.id,{patch:{marks:old},base:baseOf(s)}));
+}
+const grace=s=>S.groups[s.group]?.late??org().late??10;
+const isLate=(s,t)=>!!s.start&&t>at(s.date,s.start)+grace(s)*60000;
+function markOne(s,p,st){
+  const cur=mk(s,p.id),off=cur.s===st,m={s:off?'':st};
+  if(off||st==='A'||st==='E'){m.in=0;m.out=0}
+  else if(org().clock&&!cur.in&&s.date===today())m.in=Date.now();
+  setMarks(s,{[p.id]:m},off?`Cleared ${p.name}`:`${p.name}: ${SN(st).toLowerCase()}`);
+}
+const rate=c=>{const n=c.P+c.L+c.A;return n?(c.P+c.L)/n:null};
+const zero=()=>({P:0,L:0,A:0,E:0,ms:0});
+const rollsIn=(from,to,g)=>memo(`ri${from}${to}${g||''}`,()=>Object.values(S.rolls).filter(r=>r.date>=from&&r.date<=to&&!r.cancelled&&(!g||r.group===g)).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||''))));
+function agg(from,to,g){return memo(`ag${from}${to}${g||''}`,()=>{
+  const T=zero(),P={},G={},D={};
+  for(const r of rollsIn(from,to,g))for(const pid in r.marks||{}){const m=r.marks[pid];if(!ST.includes(m.s))continue;
+    for(const o of[T,P[pid]??=zero(),G[r.group]??=zero(),D[r.date]??=zero()]){o[m.s]++;if(m.in&&m.out>m.in)o.ms+=m.out-m.in}}
+  return{T,P,G,D}})}
+function history(pid){return memo('h'+pid,()=>Object.values(S.rolls).filter(r=>!r.cancelled&&r.marks?.[pid]?.s).sort((a,b)=>(b.date+(b.start||'')).localeCompare(a.date+(a.start||''))))}
+function followUps(){return memo('fu',()=>{
+  const n=org().streak||3,min=(org().minRate??80)/100,a=agg(addD(today(),-30),today()),run={},done={},last={};
+  for(const r of Object.values(S.rolls).filter(r=>!r.cancelled).sort((x,y)=>(y.date+(y.start||'')).localeCompare(x.date+(x.start||''))))
+    for(const pid in r.marks||{}){const s=r.marks[pid].s;if(done[pid]||!s||s==='E')continue;if(s==='A'){(run[pid]??=[]).push(r);last[pid]??=r.date}else done[pid]=1}
+  const out=[];
+  for(const p of people()){const st=run[p.id]||[],c=a.P[p.id],rt=c&&rate(c),k=c?c.P+c.L+c.A:0;
+    const la=st[0]?.date||(rt<min&&history(p.id).find(r=>r.marks[p.id].s==='A')?.date);
+    if(!la||(p.followed&&la<=p.followed))continue;
+    if(st.length>=n)out.push({p,why:`${pl(st.length,'absence','absences')} in a row`,rolls:st,w:100+st.length});
+    else if(k>=4&&rt<min)out.push({p,why:`${pct(rt)} in the last 30 days`,rolls:history(p.id).filter(r=>r.marks[p.id].s==='A').slice(0,3),w:1-rt})}
+  return out.sort((x,y)=>y.w-x.w)})}
+const nextCode=()=>{let m=1000;for(const p of Object.values(S.people)){const n=/^\d{1,9}$/.test(p.code)?+p.code:0;if(n>m)m=n}return String(m+1)};
+const byCode=c=>people().find(p=>low(p.code)===low(c.trim()));
+
+/* ---------- sample data: in memory only ---------- */
+function sample(type){
+  const T=TYPES[type],o=blank();let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  const N='Amara Okafor,Ben Castillo,Carla Mendoza,Daniel Reyes,Elena Petrova,Farid Hassan,Grace Lim,Hugo Martins,Isabel Cruz,Jonas Weber,Kiara Santos,Liam Doyle,Mei Tanaka,Noel Garcia,Olivia Brandt,Paolo Rossi,Quinn Harper,Rosa Delgado,Samir Patel,Tala Aquino,Uma Krishnan,Victor Hale,Wendy Zhao,Xavier Dubois,Yara Nasser,Zane Mitchell,Aisha Bello,Bruno Costa,Chloe Navarro,Diego Flores,Esther Kim,Felix Braun,Gina Morales,Hana Sato,Ivan Horvat,Joy Ramos'.split(',');
+  const gs={company:['Operations','Sales','Support'],school:['Grade 7 Rizal','Grade 8 Bonifacio','Science club'],church:['Morning worship','Youth fellowship','Choir'],club:['First squad','Juniors','Beginners'],other:['Main group','Volunteers','Workshop']}[type];
+  const hs=type==='church'?[['09:00','11:00'],['14:00','15:30'],['16:00','17:00']]:[[T.start,T.end],[T.start,T.end],['13:00','17:00']],td=today();
+  o.org.main={name:{company:'Harbor & Pine Co.',school:'Northfield School',church:'Grace Community Church',club:'Riverside Athletics',other:'Community Circle'}[type],type,clock:T.clock,late:T.late,streak:3,minRate:80};
+  const dow=pd(td).getDay(),days=T.days.includes(dow)?T.days:[...T.days,dow];
+  gs.forEach((n,i)=>o.groups['g'+i]={id:'g'+i,name:n,late:T.late,slots:[{k:'a',days,start:hs[i][0],end:hs[i][1]}]});
+  N.forEach((name,i)=>{const id='p'+i;o.people[id]={id,name,code:String(1001+i),groups:['g'+(i%3)],phone:'555-01'+pad(i+10),email:'',contact:''}});
+  for(let k=63;k>=0;k--){const date=addD(td,-k);if(!days.includes(pd(date).getDay()))continue;
+    gs.forEach((_,g)=>{if(k===0&&g===2)return;const id=`${date}-g${g}-a`,sl=o.groups['g'+g].slots[0],marks={};
+      N.forEach((n,i)=>{if(i%3!==g)return;if(k===0&&rnd()<.22)return;const rel=i%11===4?.7:.94;let s=rnd()<rel?(rnd()<.09?'L':'P'):rnd()<.3?'E':'A';
+        if((i===7&&k<12)||(i===21&&k<8))s='A';const m={s};
+        if((s==='P'||s==='L')&&T.clock){m.in=at(date,sl.start)+(s==='L'?T.late+4+rnd()*20:-rnd()*14)*60000;if(k)m.out=at(date,sl.end)+rnd()*25*60000}
+        marks['p'+i]=m});
+      o.rolls[id]={id,date,group:'g'+g,start:sl.start,end:sl.end,marks};o.months[date.slice(0,7)]={m:date.slice(0,7)}})}
+  raw=o;mode='demo';KINDS.forEach(resync);loadedOrg=true;
+}
+
+/* ---------- interface state ---------- */
+const ui=Object.assign({q:'',gf:'',rf:'all',date:null,rq:'',cur:-1,preset:'30',from:'',to:'',rg:'',tab:'sum',sort:'rate',dir:1,more:0},ls.get('rollcall.ui')||{},{q:'',rq:'',rf:'all',date:null,cur:-1,more:0});
+const saveUi=()=>ls.set('rollcall.ui',{preset:ui.preset,from:ui.from,to:ui.to,rg:ui.rg,tab:ui.tab,sort:ui.sort,dir:ui.dir});
+const route=()=>decodeURIComponent(location.hash.slice(1))||'today';
+const go=h=>{if(location.hash==='#'+h)draw();else location.hash=h};
+const day=()=>ui.date||today();
+const btn=(act,label,cls='',arg='',more='')=>`<button type="button" class="b ${cls}" data-act="${act}" data-arg="${esc(arg)}" ${more}>${label}</button>`;
+const icb=(act,icon,label,arg='')=>`<button type="button" class="ic" data-act="${act}" data-arg="${esc(arg)}" aria-label="${esc(label)}" title="${esc(label)}">${icon}</button>`;
+const opts=(list,sel)=>list.map(([v,l])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`).join('');
+const groupOpts=(sel,all)=>opts([...(all?[['',all]]:[]),...groups().map(g=>[g.id,g.name])],sel);
+const sTime=s=>s.start?clk(s.start)+(s.end?' to '+clk(s.end):''):'';
+const relDay=d=>d===today()?'Today':d===addD(today(),-1)?'Yesterday':d===addD(today(),1)?'Tomorrow':'';
+
+/* ---------- installable app ---------- */
+const hosted=!window.claude?.use,iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let prompt_=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const installable=()=>hosted&&location.protocol.startsWith('http')&&!standalone();
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;lastR='';draw()});addEventListener('appinstalled',()=>{prompt_=null;lastR='';draw()});
+let lockW=null;async function awake(on){try{if(on&&!lockW&&document.visibilityState==='visible'){lockW=await navigator.wakeLock.request('screen');lockW.addEventListener('release',()=>{lockW=null})}else if(!on&&lockW)await lockW.release()}catch{}}
+document.addEventListener('visibilitychange',()=>awake(route().startsWith('kiosk')));
+
+/* ---------- views ---------- */
+const V={};
+V.welcome=()=>`<div class="wel"><div class="band"><h1>Know who’s here, in one tap each.</h1><p style="margin-top:16px;max-width:44ch;font-size:18px">Take roll by hand or let people check themselves in with a code or QR badge. See who needs a call, and export the record whenever someone asks for it.</p>
+<div class="art" aria-hidden="true">${'MR P,TA P,JK P,SO P,LB L,EC P,DN P,AW A,GP P,HV P,RM P,CF E,YI P,NB P,KL L,OS P,PT P,VU P,IZ P,FA A,BD P,QN P,CS P,TM P,HL L,JA P,MD P,WE P,RS P,NK P,AL E,GV P,PB P,IO P,YR A,DU P,SF P,KT P,EM P,LJ P'.split(',').map(x=>{const[a,s]=x.split(' ');return`<span class="t ${s}">${a}</span>`}).join('')}</div>
+<p class="tally" aria-hidden="true"><span><i class="P"></i>Present</span><span><i class="L"></i>Late</span><span><i class="A"></i>Absent</span><span><i class="E"></i>Excused</span></p></div>
+<div>${edit?`<form data-form="setup" class="stack-g" style="max-width:520px;gap:20px"><h2>Set up your register</h2>
+<fieldset><legend>What kind of organization?</legend><div class="types" style="margin-top:6px">${Object.entries(TYPES).map(([k,t],i)=>`<label><input type="radio" id="ty-${k}" name="type" value="${k}" ${i?'':'checked'}><span>${t.label}</span></label>`).join('')}</div></fieldset>
+<label class="f">Organization name<input id="su-name" name="name" required maxlength="80" autocomplete="organization"></label>
+<div data-raw id="first">${firstGroup('company')}</div>
+<button class="b go" type="submit">Create register</button>
+<div class="row" style="border-top:1.5px solid var(--line);padding-top:18px"><span class="sp">Want to look around first?</span>${btn('demo','Open a sample')}</div>
+<div class="row"><span class="sp m">Moving from another copy?</span><label class="b"><input type="file" id="su-file" accept=".json" data-file="restore" hidden>Restore a backup</label></div></form>`:`<h2>Not set up yet</h2><p style="margin-top:10px">The owner of this page needs to create the register first. Meanwhile you can look around a sample.</p><p style="margin-top:16px">${btn('demo','Open a sample')}</p>`}</div></div>`;
+const daysPick=(n,sel)=>`<div class="days">${DAYS.map(d=>`<label><input type="checkbox" id="${n}-${d}" name="${n}" value="${d}" ${sel.includes(d)?'checked':''}><span>${DN[d]}</span></label>`).join('')}</div>`;
+function firstGroup(t){const T=TYPES[t];return`<div class="slot"><label class="f">Your first ${T.group.toLowerCase()}<small class="m">You can add more later.</small><input id="su-group" name="group" required maxlength="60" value="${T.first}"></label><fieldset><legend>Meets on</legend>${daysPick('days',T.days)}</fieldset><div class="two"><label class="f">Starts<input id="su-start" type="time" name="start" required value="${T.start}"></label><label class="f">Ends<input id="su-end" type="time" name="end" value="${T.end}"></label></div></div>`}
+
+const tile=(s,p)=>{const m=mk(s,p.id).s||'';return`<span class="t ${m}" title="${esc(p.name)}: ${SN(m||'U')}">${esc(ini(p.name))}</span>`};
+const tallies=c=>[...ST,'U'].map(k=>c[k]?`<span><i class="${k}"></i><b>${c[k]}</b> ${esc(low(SN(k)))}</span>`:'').join('');
+V.today=()=>{
+  const d=day(),list=sessionsOn(d),live=list.filter(s=>!s.cancelled),c={P:0,L:0,A:0,E:0,U:0,n:0},closed=org().closures?.[d];
+  for(const s of live){const t=tally(s);for(const k in c)c[k]+=t[k]}
+  const noP=!people().length,w=W();
+  let nx='';if(!list.length)for(let i=1;i<15&&!nx;i++){const l=sessionsOn(addD(d,i)).filter(s=>!s.cancelled);if(l.length)nx=`Next up: ${gname(l[0].group)}, ${fmt(addD(d,i),{weekday:'long',day:'numeric',month:'long'})}${l[0].start?' at '+clk(l[0].start):''}.`}
+  const fu=d===today()?followUps():[],tr=trend(addD(today(),-62),today(),'',7);
+  return`<section class="band"><div class="in top"><div class="hd"><div><p class="m">${[relDay(d),fmt(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})].filter(Boolean).join(', ')}</p>
+  <h1>${closed!=null?'Closed'+(closed?': '+esc(closed):''):!list.length?'Nothing scheduled':c.n?`${c.P+c.L} of ${c.n} ${d===today()?'here':'were here'}`:pl(live.length,'session','sessions')}</h1></div>
+  <div class="row">${icb('day',ic.l,'Previous day',addD(d,-1))}<input type="date" id="daypick" aria-label="Go to date" data-ch="date" value="${d}" style="width:155px;background:transparent;border-color:#ffffff66;color:#fff;color-scheme:dark">${icb('day',ic.r,'Next day',addD(d,1))}${d!==today()?btn('day','Today'):''}${canW?btn('dlg','Add session','','session'):''}${mode==='local'&&Object.keys(S.rolls).length?btn('dlg','Finish and export','','finish'):''}${icb('dlg',ic.dots,'More for this day','daymenu')}</div></div>
+  ${c.n?`<div class="tally">${tallies(c)}</div>`:''}
+  ${list.length?`<div class="board">${list.map(s=>{const t=tally(s),r=roster(s);return`<div class="sess" data-k="${s.id}"><div class="row" style="flex-wrap:nowrap;align-items:flex-start"><div class="sp"><h2><a href="#roll-${s.id}">${esc(s.title||gname(s.group))}</a></h2><small>${s.cancelled?'Cancelled'+(s.reason?': '+esc(s.reason):''):[s.title?esc(gname(s.group)):'',sTime(s),s.locked?'Locked':''].filter(Boolean).join(', ')}</small></div>${s.cancelled?'':`<span class="big">${t.P+t.L}/${t.n}</span>`}</div>
+  ${s.cancelled?'':`<div class="tiles ${r.length>60?'sm':''}">${r.length?r.map(p=>tile(s,p)).join(''):`<small>No ${low(w.people)} in this ${low(w.group)} yet.</small>`}</div><div class="row"><a class="b ${t.U?'go':''}" href="#roll-${s.id}">${t.U?(t.U<t.n?'Finish roll':'Take roll'):'Open roll'}</a>${d===today()&&canW&&!s.locked?`<a class="b" href="#kiosk-${s.id}">${ic.scan}Check-in kiosk</a>`:''}</div>`}</div>`}).join('')}</div>`:`<p style="margin-top:14px">${esc(closed!=null?'No roll is expected on this day.':nx||`Add a weekly schedule to a ${low(w.group)}, or add a one-off session.`)}</p>`}
+  </div></section>
+  <div class="in sec">${noP?`<h2>Add your ${esc(low(w.people))}</h2><div class="empty" style="padding-top:8px">Type them in one at a time, or paste a list straight from a spreadsheet.<div class="row">${btn('dlg','Import a list','go','import')}${btn('dlg','Add '+esc(low(w.person)),'','person')}</div></div>`:
+  `<div class="cols"><section><h2>Needs a follow-up${fu.length?` (${fu.length})`:''}</h2>${fu.length?fu.slice(0,ui.allfu?999:6).map(f=>`<div class="li" data-k="${f.p.id}"><a class="who" href="#person-${f.p.id}"><b>${esc(f.p.name)}</b><small>${esc(f.why)}, last ${fmt(f.rolls[0].date)}</small></a>${btn('dlg','Follow up','','follow:'+f.p.id)}</div>`).join('')+(fu.length>6&&!ui.allfu?`<p style="margin-top:12px">${btn('allfu','Show all '+fu.length)}</p>`:''):`<p class="empty">${d===today()?`Nobody right now. ${esc(w.people)} appear here after ${org().streak||3} absences in a row, or when attendance falls below ${org().minRate??80}%.`:'Follow-ups are shown on today’s page.'}</p>`}</section>
+  <section><h2>Attendance by week</h2>${tr.length>1?`<div class="chart" data-chart="${esc(JSON.stringify(tr))}"></div>`:'<p class="empty">The trend appears after two weeks of rolls.</p>'}</section></div>`}</div>`;
+};
+function trend(from,to,g,step){
+  const D=agg(from,to,g).D,b={};
+  for(const d in D){const k=step===7?addD(d,-((pd(d).getDay()+6)%7)):d;const o=b[k]??=zero();for(const s of ST)o[s]+=D[d][s]}
+  return Object.keys(b).sort().filter(k=>rate(b[k])!=null).map(k=>({l:(step===7?'Week of ':'')+fmt(k,{day:'numeric',month:'short'}),x:fmt(k,{day:'numeric',month:'short'}),r:rate(b[k]),t:`${b[k].P+b[k].L} attended, ${b[k].A} absent`}));
+}
+function drawCharts(){for(const el of document.querySelectorAll('[data-chart]')){
+  const w=el.clientWidth,sig=el.dataset.chart+w;if(el._s===sig||!w)continue;el._s=sig;
+  const a=JSON.parse(el.dataset.chart),h=230,L=44,R=46,T=14,B=30,min=Math.min(...a.map(p=>p.r)),lo=min>=.55?.5:0,X=i=>a.length<2?(L+w-R)/2:L+i*(w-L-R)/(a.length-1),Y=r=>T+(1-r)/(1-lo)*(h-T-B),ev=Math.max(1,Math.ceil(a.length/((w-L-R)/70))),n=a.length-1;
+  el.innerHTML=`<svg role="img" aria-label="Attendance from ${pct(a[0].r)} to ${pct(a[n].r)}, lowest ${pct(min)}">${(lo?[.5,.75,1]:[0,.5,1]).map(g=>`<line x1="${L}" x2="${w-R}" y1="${Y(g)}" y2="${Y(g)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(g)+4}" text-anchor="end">${pct(g)}</text>`).join('')}
+  <polyline points="${a.map((p,i)=>X(i)+','+Y(p.r)).join(' ')}" fill="none" stroke="var(--p)" stroke-width="2.5" stroke-linejoin="round"/>
+  ${a.map((p,i)=>(n-i)%ev?'':`<text x="${X(i)}" y="${h-8}" text-anchor="middle">${esc(p.x)}</text>`).join('')}
+  <circle cx="${X(n)}" cy="${Y(a[n].r)}" r="5" fill="var(--p)" stroke="var(--bg)" stroke-width="2"/><text x="${X(n)+9}" y="${Y(a[n].r)+5}" fill="var(--ink)" font-weight="700" font-size="14">${pct(a[n].r)}</text>
+  ${a.map((p,i)=>{const s=n?(w-L-R)/n:w;return`<g class="hit" data-tip="${esc(`${p.l}: ${pct(p.r)}\n${p.t}`)}"><rect x="${X(i)-s/2}" y="0" width="${s}" height="${h}" fill="transparent"/><g class="v"><line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${h-B}" stroke="var(--mute)"/><circle cx="${X(i)}" cy="${Y(p.r)}" r="5" fill="var(--p)" stroke="var(--bg)" stroke-width="2"/></g></g>`}).join('')}</svg>`}}
+const ro=new ResizeObserver(()=>drawCharts());ro.observe($('#view'));
+
+const rollList=s=>{const q=low(ui.rq);return roster(s).filter(p=>(ui.rf==='all'||(mk(s,p.id).s||'U')===ui.rf)&&(!q||low(p.name+' '+p.code).includes(q)))};
+V.roll=id=>{
+  const s=sess(id);if(!s)return gone('That session no longer exists.');
+  const t=tally(s),l=rollList(s),dis=!canW||s.locked||s.cancelled?'disabled':'',w=W(),clock=org().clock;
+  return`<section class="band"><div class="in top"><div class="hd"><div><p class="m"><a href="#today" style="color:inherit">Today</a> / ${fmt(s.date,{weekday:'long',day:'numeric',month:'long'})}${s.start?', '+sTime(s):''}</p><h1>${esc(s.title||gname(s.group))}</h1></div>
+  <div class="row">${s.date===today()&&!dis?`<a class="b" href="#kiosk-${s.id}">${ic.scan}Kiosk</a>`:''}${canW?btn('lock',s.locked?'Unlock roll':'Lock roll','',s.id):''}${canW?icb('dlg',ic.dots,'Session options','session:'+s.id):''}</div></div>
+  <div class="tally">${s.cancelled?'This session is cancelled.':`<span><b>${t.P+t.L} of ${t.n}</b> attended</span>`+tallies(t)}${s.locked?'<span>Locked. Unlock to change marks.</span>':''}</div></div></section>
+  <div class="bar"><div class="in stack-g" style="gap:9px"><div class="row"><input type="search" id="rq" data-in="rq" value="${esc(ui.rq)}" placeholder="Find a name or code" aria-label="Find a name or code">${!dis?btn('rest',`Mark ${t.U||''} rest present`,'go',s.id,t.U?'':'disabled'):''}${!dis&&clock&&s.date===today()?btn('outall','Check all out','opt',s.id):''}${!dis?btn('dlg','Add someone','','walkin:'+s.id):''}</div>
+  <div class="chips" role="group" aria-label="Show">${[['all','All',t.n],['U','Not marked',t.U],...ST.map(k=>[k,SN(k),t[k]])].map(([k,n,c])=>`<button class="chip" data-act="rf" data-arg="${k}" aria-pressed="${ui.rf===k}">${esc(n)} ${c}</button>`).join('')}</div></div></div>
+  <div class="in roll" style="padding-bottom:40px">${l.map((p,i)=>{const m=mk(s,p.id),sub=[m.in?'In '+tm(m.in):'',m.out?'out '+tm(m.out):'',m.note||''].filter(Boolean).join(', ')||p.code||'';
+    return`<div class="li ${i===ui.cur?'cur':''}" data-k="${p.id}"><span class="av ${m.s||''}">${esc(ini(p.name))}</span><button class="who" data-act="dlg" data-arg="mark:${s.id}:${p.id}" title="Note and times"><b>${esc(p.name)}</b><small>${esc(sub)}${p.visitor?' Visitor':''}</small></button>
+    ${clock&&m.in&&!m.out&&s.date===today()&&!dis?btn('out','Check out','opt',s.id+':'+p.id):''}
+    <div class="seg" role="group" aria-label="${esc(p.name)}">${ST.map(k=>`<button class="${k}" data-act="mark" data-arg="${s.id}:${p.id}:${k}" aria-pressed="${m.s===k}" aria-label="${esc(SN(k))}" ${dis}><b>${esc(k==='E'?SN(k)[0]:k)}</b><span>${esc(SN(k))}</span></button>`).join('')}</div></div>`}).join('')||`<div class="empty">${t.n?'Nobody matches that filter.':`No ${esc(low(w.people))} belong to ${esc(gname(s.group))} yet.`}<div class="row">${t.n?btn('rfx','Clear filter'):btn('dlg','Import a list','go','import')+btn('dlg','Add someone','','walkin:'+s.id)}</div></div>`}
+  ${l.length&&!dis?'<p class="m opt" style="margin-top:16px">Keyboard: arrow keys to move, P, L, A or E to mark and go to the next person.</p>':''}</div>`;
+};
+const gone=t=>`<div class="in sec"><h1>Not found</h1><p style="margin:12px 0 20px">${esc(t)}</p><a class="b go" href="#today">Go to today</a></div>`;
+const heading=(h,sub,acts='')=>`<section class="band"><div class="in top"><div class="hd"><div><h1>${h}</h1>${sub?`<p class="m" style="margin-top:6px">${sub}</p>`:''}</div><div class="row">${acts}</div></div></div></section>`;
+
+V.people=()=>{
+  const w=W(),q=low(ui.q),arch=ui.gf==='~a',a=agg(addD(today(),-30),today()).P;
+  const all=(arch?Object.values(S.people).filter(p=>p.archived).sort((x,y)=>x.name.localeCompare(y.name)):people()).filter(p=>(!ui.gf||arch||(ui.gf==='~n'?!p.groups?.length:p.groups?.includes(ui.gf)))&&(!q||low([p.name,p.code,p.email,p.phone].join(' ')).includes(q)));
+  const lim=200*(1+ui.more);
+  return heading(esc(w.people),pl(people().length,'person','people')+' on the register',canW?btn('dlg','Add '+esc(low(w.person)),'go','person')+btn('dlg','Import','','import')+btn('badges','QR badges'):'')+
+  `<div class="bar"><div class="in row"><input type="search" id="pq" data-in="q" value="${esc(ui.q)}" placeholder="Search name, code, phone or email" aria-label="Search"><select id="gf" data-ch="gf" aria-label="Filter" style="flex:0 1 210px">${opts([['','All '+low(w.groups)],...groups().map(g=>[g.id,g.name]),['~n','In no '+low(w.group)],['~a','Archived']],ui.gf)}</select></div></div>
+  <div class="in" style="padding-bottom:40px">${all.slice(0,lim).map(p=>`<div class="li" data-k="${p.id}"><span class="av">${esc(ini(p.name))}</span><a class="who" href="#person-${p.id}"><b>${esc(p.name)}</b><small>${esc([p.code,...(p.groups||[]).map(gname)].filter(Boolean).join(', '))}${p.visitor?', visitor':''}</small></a><span style="text-align:right;line-height:1.3"><b>${a[p.id]?pct(rate(a[p.id])):'–'}</b><br><small>30 days</small></span></div>`).join('')||`<div class="empty">${people().length?'No one matches that search.':`Your ${esc(low(w.people))} will be listed here. Paste a list from a spreadsheet to add everyone at once.`}</div>`}${all.length>lim?`<p style="margin-top:16px">${btn('more',`Show more (${all.length-lim} left)`)}</p>`:''}</div>`;
+};
+V.person=id=>{
+  const p=S.people[id];if(!p)return gone('That person is no longer on the register.');
+  const h=history(id),c=zero();for(const r of h){const m=r.marks[id];c[m.s]++;if(m.in&&m.out>m.in)c.ms+=m.out-m.in}
+  const by={};for(const r of h)(by[r.date]??=[]).push(r.marks[id].s);
+  const ms=[];for(let i=2+ui.more*3;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(d)}
+  const first=Object.keys(S.months).sort()[0],older=first&&first<ds(ms[0]).slice(0,7);
+  return heading(esc(p.name),[p.code?'Code '+esc(p.code):'',...(p.groups||[]).map(g=>esc(gname(g))),p.archived?'Archived':'',p.visitor?'Visitor':''].filter(Boolean).join(', '),(p.code?btn('dlg','QR badge','','badge:'+id):'')+(canW?btn('dlg','Edit','go','person:'+id):''))+
+  `<div class="in sec" style="padding-top:8px"><div class="kp">${[['Attendance',pct(rate(c))],['Present',c.P],['Late',c.L],['Absent',c.A],[esc(SN('E')),c.E],...(c.ms?[['Hours logged',(c.ms/36e5).toFixed(1)]]:[])].map(([l,v])=>`<div><b>${v}</b><small>${l}</small></div>`).join('')}</div>
+  ${p.phone||p.email||p.contact?`<p style="margin-top:22px">${[p.contact?esc(p.contact):'',p.phone?`<a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${esc(p.phone)}</a>`:'',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:''].filter(Boolean).join(', ')}</p>`:''}
+  <div class="row" style="margin:32px 0 14px"><h2 class="sp">Calendar</h2>${older?btn('older','Show earlier months'):''}</div><div class="cal">${ms.map(d=>{const y=d.getFullYear(),m=d.getMonth(),n=new Date(y,m+1,0).getDate();return`<div><b>${d.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><div class="mo">${DAYS.map(x=>`<span style="aspect-ratio:auto">${DN[x][0]}</span>`).join('')}${'<span></span>'.repeat((new Date(y,m,1).getDay()+6)%7)}${Array.from({length:n},(_,i)=>{const k=`${y}-${pad(m+1)}-${pad(i+1)}`,s=by[k]&&['A','L','E','P'].find(x=>by[k].includes(x));return`<span class="${s?'mk '+s:''}" ${s?`data-tip="${fmt(k)}: ${esc(by[k].map(SN).join(', '))}"`:''}>${i+1}</span>`}).join('')}</div></div>`}).join('')}</div>
+  <h2 style="margin:36px 0 8px">History</h2>${h.slice(0,60).map(r=>{const m=r.marks[id];return`<div class="li" data-k="${r.id}"><span class="mk ${m.s}">${esc(m.s==='E'?SN('E')[0]:m.s)}</span><a class="who" href="#roll-${r.id}"><b>${fmt(r.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</b><small>${esc([r.title||gname(r.group),m.in?'in '+tm(m.in):'',m.out?'out '+tm(m.out):'',m.note].filter(Boolean).join(', '))}</small></a><span>${esc(SN(m.s))}</span></div>`}).join('')||'<p class="empty">No marks yet.</p>'}${h.length>60?'<p class="m" style="margin-top:12px">Showing the latest 60. Export the full record from Reports.</p>':''}</div>`;
+};
+V.groups=()=>{const w=W(),a=agg(addD(today(),-30),today()).G;
+  return heading(esc(w.groups),'Each one has its own people and weekly schedule.',edit?btn('dlg','Add '+esc(low(w.group)),'go','group'):'')+`<div class="in" style="padding-bottom:40px">${groups().map(g=>{const n=people().filter(p=>p.groups?.includes(g.id)).length;return`<div class="li" data-k="${g.id}" style="padding-block:16px"><div class="who"><b style="font-size:19px">${esc(g.name)}</b><small>${pl(n,'person','people')}. ${(g.slots||[]).map(s=>`${DAYS.filter(d=>s.days.includes(d)).map(d=>DN[d]).join(', ')||'No days'} ${sTime(s)}`).join('; ')||'No weekly schedule'}</small></div><span class="opt" style="text-align:right;line-height:1.3"><b>${a[g.id]?pct(rate(a[g.id])):'–'}</b><br><small>30 days</small></span>${btn('gopeople','People','opt',g.id)}${edit?btn('dlg','Edit','','group:'+g.id):''}</div>`}).join('')||'<p class="empty">Nothing here yet. Add one to give your people a schedule.</p>'}</div>`};
+
+function repRange(){const t=today(),p=ui.preset;
+  if(p==='c')return[ui.from||addD(t,-30),ui.to||t];if(p==='w')return[addD(t,-((pd(t).getDay()+6)%7)),t];if(p==='m')return[t.slice(0,8)+'01',t];if(p==='y')return[t.slice(0,4)+'-01-01',t];
+  if(p==='lm'){const e=addD(t.slice(0,8)+'01',-1);return[e.slice(0,8)+'01',e]}return[addD(t,-(+p||30)+1),t]}
+function repRows(from,to){const P=agg(from,to,ui.rg).P;const r=Object.keys(P).filter(id=>S.people[id]).map(id=>({p:S.people[id],c:P[id],r:rate(P[id])}));
+  const f={name:x=>low(x.p.name),rate:x=>x.r??2,P:x=>x.c.P,L:x=>x.c.L,A:x=>x.c.A,E:x=>x.c.E,ms:x=>x.c.ms}[ui.sort]||(x=>x.r??2);
+  return r.sort((a,b)=>{const x=f(a),y=f(b);return(x<y?-1:x>y?1:0)*ui.dir||a.p.name.localeCompare(b.p.name)})}
+V.reports=()=>{
+  const w=W(),[from,to]=repRange();if(mode==='cloud')range(from,to);
+  const a=agg(from,to,ui.rg),c=a.T,rolls=rollsIn(from,to,ui.rg),n=ST.reduce((s,k)=>s+c[k],0),span=(pd(to)-pd(from))/864e5,tr=trend(from,to,ui.rg,span>45?7:1),rows=repRows(from,to),ck=c.ms>0;
+  const load=mode==='cloud'&&Object.keys(S.months).some(m=>m>=from.slice(0,7)&&m<=to.slice(0,7)&&!got[m]);
+  const G=Object.entries(a.G).map(([id,x])=>[gname(id),rate(x),x]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1]);
+  const wd={};for(const d in a.D){const o=wd[pd(d).getDay()]??=zero();for(const s of ST)o[s]+=a.D[d][s]}
+  const bars=l=>l.map(([nm,r,x])=>`<div class="hb" data-tip="${esc(`${nm}: ${x.P+x.L} attended, ${x.A} absent`)}"><span>${esc(nm)}</span><div><i style="width:${r*100}%"></i></div><b>${pct(r)}</b></div>`).join('');
+  const th=(k,l,cl='n')=>`<th class="${cl}" aria-sort="${ui.sort===k?(ui.dir>0?'ascending':'descending'):'none'}"><button data-act="sort" data-arg="${k}">${esc(l)}${ui.sort===k?(ui.dir>0?' ↑':' ↓'):''}</button></th>`;
+  return`<section class="band"><div class="in top"><div class="hd"><div><p class="m">${fmt(from,{day:'numeric',month:'long',year:'numeric'})} to ${fmt(to,{day:'numeric',month:'long',year:'numeric'})}</p><h1>${load?'Loading…':n?pct(rate(c))+' attendance':'No marks in this period'}</h1></div><div class="row">${n?btn('dlg',ic.dl+'Export','go','export'):''}</div></div>
+  <div class="kp">${[['Sessions',rolls.length],['Present',c.P],['Late',c.L],['Absent',c.A],[SN('E'),c.E],...(ck?[['Hours logged',Math.round(c.ms/36e5).toLocaleString()]]:[])].map(([l,v])=>`<div><b>${v.toLocaleString()}</b><small>${esc(l)}</small></div>`).join('')}</div></div></section>
+  <div class="bar"><div class="in row"><select id="rp" data-ch="preset" aria-label="Period" style="flex:1 1 150px">${opts([['w','This week'],['m','This month'],['lm','Last month'],['30','Last 30 days'],['90','Last 90 days'],['y','This year'],['c','Custom dates']],ui.preset)}</select>${ui.preset==='c'?`<input type="date" id="rfrom" data-ch="from" aria-label="From" value="${from}" style="flex:1 1 140px;width:auto"><input type="date" id="rto" data-ch="to" aria-label="To" value="${to}" style="flex:1 1 140px;width:auto">`:''}<select id="rg" data-ch="rg" aria-label="${esc(w.group)}" style="flex:1 1 150px">${groupOpts(ui.rg,'All '+low(w.groups))}</select>
+  <div class="chips">${[['sum','Summary'],['reg','Register']].map(([k,l])=>`<button class="chip" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab===k}">${l}</button>`).join('')}</div></div></div>
+  <div class="in sec">${!n?`<p class="empty">${load?'Fetching those months.':'Choose a longer period, or take a roll first.'}</p>`:ui.tab==='reg'?register(rolls,rows):`<div class="cols"><section><h2>${span>45?'Attendance by week':'Attendance by day'}</h2>${tr.length>1?`<div class="chart" data-chart="${esc(JSON.stringify(tr))}"></div>`:'<p class="empty">Needs at least two days of rolls.</p>'}</section><section><h2>${ui.rg||G.length<2?'By weekday':'By '+esc(low(w.group))}</h2><div style="margin-top:10px">${bars(ui.rg||G.length<2?DAYS.filter(d=>wd[d]&&rate(wd[d])!=null).map(d=>[pd(addD('2026-01-04',d)).toLocaleDateString(undefined,{weekday:'long'}),rate(wd[d]),wd[d]]):G)}</div></section></div>
+  <h2 style="margin:36px 0 8px">By ${esc(low(w.person))}</h2><div class="scroll"><table><thead><tr>${th('name','Name','')}${th('rate','Rate')}${ST.map(k=>th(k,SN(k))).join('')}${ck?th('ms','Hours'):''}</tr></thead><tbody>${rows.slice(0,200*(1+ui.more)).map(x=>`<tr data-k="${x.p.id}"><td><a href="#person-${x.p.id}">${esc(x.p.name)}</a></td><td class="n"><b>${pct(x.r)}</b></td>${ST.map(k=>`<td class="n">${x.c[k]}</td>`).join('')}${ck?`<td class="n">${(x.c.ms/36e5).toFixed(1)}</td>`:''}</tr>`).join('')}</tbody></table></div>${rows.length>200*(1+ui.more)?`<p style="margin-top:14px">${btn('more','Show more')}</p>`:''}
+  <p class="m" style="margin-top:18px">Attendance is present plus late, divided by present, late and absent. ${esc(SN('E'))} does not count for or against anyone.</p>`}</div>`;
+};
+function register(rolls,rows){const cols=rolls.slice(-40),r=rows.slice().sort((a,b)=>a.p.name.localeCompare(b.p.name)),st=r.length<=200?'st':'';
+  return`${rolls.length>40?`<p class="m" style="margin-bottom:12px">Showing the latest 40 of ${rolls.length} sessions. The register export has all of them.</p>`:''}<div class="scroll reg"><table><thead><tr><th class="name ${st}">Name</th>${cols.map(c=>`<th data-tip="${esc((c.title||gname(c.group))+', '+fmt(c.date))}">${pd(c.date).getDate()}<br>${pd(c.date).toLocaleDateString(undefined,{month:'short'})}</th>`).join('')}</tr></thead><tbody>${r.slice(0,300).map(x=>`<tr data-k="${x.p.id}"><td class="name ${st}">${esc(x.p.name)}</td>${cols.map(c=>{const s=c.marks?.[x.p.id]?.s;return`<td>${s?`<span class="mk ${s}" title="${esc(SN(s))}">${esc(s==='E'?SN('E')[0]:s)}</span>`:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>${r.length>300?'<p class="m">Showing the first 300 people. The export has everyone.</p>':''}`}
+
+V.setup=()=>{const o=org(),w=W(),dis=edit?'':'disabled';
+  return heading('Setup',mode==='local'?'Nothing is sent anywhere. Records stay on this device until you export and clear them.':mode==='demo'?'You are in the sample register.':'Records are shared with everyone who can open this page as a Contributor.')+
+  `<div class="in sec"><div class="cols"><form data-form="org" class="stack-g" data-raw><h2>Organization</h2>${edit?'':'<p class="m">Only editors can change these.</p>'}
+  <label class="f">Name<input id="o-name" name="name" required maxlength="80" value="${esc(o.name)}" ${dis}></label>
+  <label class="f">Type<select id="o-type" name="type" ${dis}>${opts(Object.entries(TYPES).map(([k,t])=>[k,t.label]),o.type)}</select><small class="m" style="margin-top:4px">Sets the words used in the app. Leave the boxes below empty to use the usual ones.</small></label>
+  <div class="two">${[['person','One person'],['people','Several people'],['group','One group'],['groups','Several groups'],['E','Excused mark']].map(([k,l])=>`<label class="f">${l}<input id="o-w-${k}" name="w_${k}" maxlength="24" placeholder="${esc((TYPES[o.type]||TYPES.other)[k])}" value="${esc(o.words?.[k]||'')}" ${dis}></label>`).join('')}</div>
+  <label class="ck"><input type="checkbox" id="o-clock" name="clock" ${o.clock?'checked':''} ${dis}><span>Record check-in and check-out times, and add up hours</span></label>
+  <div class="two"><label class="f">Late after (minutes)<input id="o-late" type="number" min="0" max="240" name="late" value="${o.late??10}" ${dis}></label><label class="f">Follow up after absences in a row<input id="o-streak" type="number" min="1" max="30" name="streak" value="${o.streak||3}" ${dis}></label><label class="f">Follow up below attendance (%)<input id="o-min" type="number" min="0" max="100" name="minRate" value="${o.minRate??80}" ${dis}></label><label class="f">Kiosk exit code<input id="o-exit" name="exit" inputmode="numeric" maxlength="8" placeholder="None" value="${esc(o.exit||'')}" ${dis}></label></div>
+  <p class="m">The exit code keeps visitors from wandering out of the kiosk. It is not a password.</p>${edit?'<button class="b go" type="submit">Save changes</button>':''}</form>
+  <div class="stack-g" style="align-content:start;gap:30px"><section class="stack-g"><h2>Your data</h2><p>A backup holds everything: people, groups, settings and every roll. Keep one somewhere safe, or use it to move to another copy of this app.</p><div class="row">${btn('backup',ic.dl+'Download backup')}${edit&&mode!=='demo'?`<label class="b"><input type="file" id="s-file" accept=".json" data-file="restore" hidden>Restore a backup</label>`:''}</div></section>
+  ${mode==='local'?`<section class="stack-g"><h2>Finish and export</h2><p>Download the attendance record, then clear it from this device.</p><div>${btn('dlg','Finish and export','go','finish')}</div></section>`:''}
+  ${installable()?`<section class="stack-g"><h2>Install the app</h2>${prompt_?`<p>Get an icon on your home screen. It opens full screen and works without internet.</p><div>${btn('install','Install')}</div>`:`<p>${iOS?'In Safari, tap the Share button, then Add to Home Screen.':'Open your browser’s menu and choose Install app or Add to Home screen.'} It then opens full screen and works without internet.</p>`}</section>`:''}
+  ${mode==='cloud'?`<section class="stack-g"><h2>Who can use it</h2><p>Share this page from its Share button. Contributors can take roll and edit people. Editors can also change groups and setup. Viewers cannot see names or records.</p></section>`:''}
+  ${edit&&mode!=='demo'?`<section class="stack-g"><h2>Start over</h2><p>Erase every person, group and roll. This cannot be undone, so download a backup first.</p><div>${btn('dlg','Erase everything','bad','erase')}</div></section>`:''}</div></div></div>`};
+
+/* ---------- kiosk ---------- */
+const kio={done:null,q:'',cam:null,last:'',lastT:0};
+V.kiosk=id=>{const s=id&&sess(id);if(id&&!s)return gone('That session no longer exists.');
+  const q=low(kio.q.trim()),hits=q.length>1&&!/^\d+$/.test(q)?(s?roster(s):people()).filter(p=>low(p.name).includes(q)).slice(0,5):[],d=kio.done,t=s&&tally(s);
+  return`<div class="kio"><div class="row"><b class="sp">${esc(org().name)}${s?', '+esc(s.title||gname(s.group)):''}</b>${s?`<span>${t.P+t.L} of ${t.n} in</span>`:''}${btn('kexit','Exit')}</div>
+  <main><time id="clock">${tm(Date.now())}</time>${d?`<div class="ok ${d.cls||''}" role="status"><h1>${esc(d.h)}</h1><p style="font-size:20px;margin-top:8px">${esc(d.p)}</p>${d.undo?`<p style="margin-top:14px"><button class="b" style="color:#11162a;border-color:#9aa0b0" data-act="kundo">That’s not me, undo</button></p>`:''}</div>`:''}
+  <form data-form="kiosk"><label class="f" style="font-size:20px">Enter your code or name<input id="kq" data-in="kq" value="${esc(kio.q)}" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:12px"></label></form>
+  ${hits.map(p=>`<button class="hit1" data-k="${p.id}" data-act="kpick" data-arg="${p.id}">${esc(p.name)}<small>${s&&mk(s,p.id).s?esc(SN(mk(s,p.id).s)):'Tap to check in'}</small></button>`).join('')}
+  <div id="cam" data-raw></div><div class="row" style="justify-content:center">${btn('cam',ic.scan+(kio.cam?'Stop camera':'Scan QR badge'))}${kio.cam?btn('flip','Switch camera'):''}</div></main></div>`};
+function kFind(p,id){ // which of today's sessions does this person mean?
+  if(id)return sess(id);
+  const l=sessionsOn(today()).filter(s=>!s.cancelled&&!s.locked&&p.groups?.includes(s.group)),now=hm(Date.now());
+  return l.find(s=>mk(s,p.id).in&&!mk(s,p.id).out)||l.find(s=>!mk(s,p.id).s&&(!s.end||s.end>=now))||l.find(s=>!s.end||s.end>=now)||l[l.length-1]}
+let kt=0;
+function check(p){
+  const id=route().slice(6),show=(h,m,cls,undo)=>{kio.done={h,p:m,cls,undo};kio.q='';const el=$('#kq');if(el)el.value='';clearTimeout(kt);kt=setTimeout(()=>{kio.done=null;draw()},6000);beep(cls!=='no');draw();$('#kq')?.focus()};
+  if(!p)return show('Not found','Check the code, or type your name instead.','no');
+  const s=kFind(p,id);if(!s)return show(`Hi, ${p.name}`,'You have no session today. Please see the desk.','no');
+  if(s.locked||s.cancelled)return show('Check-in is closed','This session is no longer taking check-ins.','no');
+  const m=mk(s,p.id),now=Date.now(),old={[p.id]:{s:'',in:0,out:0,...m}},undo=()=>setMarks(s,old);
+  if(m.in&&(m.s==='P'||m.s==='L')){
+    if(!org().clock||m.out)return show(`Already done, ${p.name}`,m.out?`Checked out at ${tm(m.out)}.`:`Checked in at ${tm(m.in)}.`);
+    if(now-m.in<60000)return show(`You’re in, ${p.name}`,`Checked in at ${tm(m.in)}. Come back here when you leave.`);
+    setMarks(s,{[p.id]:{out:now}});const mins=Math.round((now-m.in)/60000);return show(`Goodbye, ${p.name}`,`Checked out at ${tm(now)} after ${Math.floor(mins/60)} h ${mins%60} min.`,'',undo)}
+  const late=isLate(s,now);setMarks(s,{[p.id]:{s:late?'L':'P',in:now,out:0}});
+  show(`Welcome, ${p.name}`,`${s.title||gname(s.group)}, checked in at ${tm(now)}${late?', marked late':''}.`,late?'L':'',undo);
+}
+let ac;function beep(ok){try{ac??=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=ok?880:240;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.22);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.23)}catch{}}
+const script=src=>new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>j(new Error('load'));document.head.append(s)});
+const lib=(src,name)=>lib[name]??=script(`lib/${name}.js`).catch(()=>script('https://cdn.jsdelivr.net/npm/'+src)).then(()=>window[name]).catch(e=>{delete lib[name];throw e});
+function camStop(){kio.cam?.getTracks().forEach(t=>t.stop());kio.cam=null;const c=$('#cam');if(c)c.innerHTML=''}
+async function camStart(){
+  let st;try{
+    const jsQR=await lib('jsqr@1.4.0/dist/jsQR.js','jsQR');
+    st=await navigator.mediaDevices.getUserMedia({video:{facingMode:kio.face||'user',width:{ideal:1280}}});
+    if(!route().startsWith('kiosk')){st.getTracks().forEach(t=>t.stop());return}
+    kio.cam=st;draw();const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=st;if((kio.face||'user')==='user')v.style.transform='scaleX(-1)';$('#cam').replaceChildren(v);await v.play();
+    const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+    const tick=()=>{if(kio.cam!==st)return;if(v.videoWidth){const k=Math.min(1,640/v.videoWidth);cv.width=v.videoWidth*k;cv.height=v.videoHeight*k;cx.drawImage(v,0,0,cv.width,cv.height);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height),now=Date.now();
+      if(r?.data&&(r.data!==kio.last||now-kio.lastT>5000)){kio.last=r.data;kio.lastT=now;check(byCode(r.data))}else if(r?.data)kio.lastT=now}setTimeout(tick,160)};tick();
+  }catch(e){st?.getTracks().forEach(t=>t.stop());kio.cam=null;draw();toast(e?.name==='NotFoundError'?'No camera was found. Codes and USB scanners still work.':'The camera isn’t available here. Typing a code or using a USB scanner still works.')}
+}
+setInterval(()=>{const c=$('#clock');if(c){const t=tm(Date.now());if(c.textContent!==t)c.textContent=t}},1000);
+
+/* ---------- dialogs ---------- */
+const foot=(label,extra='')=>`<p class="err" role="alert" hidden></p><div class="row">${extra}<span class="sp"></span>${btn('close','Cancel')}<button class="b go" type="submit">${label}</button></div>`;
+const D={};
+const checks=(name,list,sel)=>`<div class="pick">${list.map(([id,l])=>`<label><input type="checkbox" id="${name}-${id}" name="${name}" value="${id}" ${sel.includes(id)?'checked':''}><span>${esc(l)}</span></label>`).join('')||'<p class="m">None yet.</p>'}</div>`;
+D.person=id=>{const p=S.people[id]||{},w=W();return`<form data-form="person"><h2>${id?'Edit '+esc(p.name):'Add '+esc(low(w.person))}</h2>
+ <label class="f">Full name<input id="p-name" name="name" required maxlength="100" value="${esc(p.name||'')}"></label>
+ <div class="two"><label class="f">Code<input id="p-code" name="code" maxlength="40" pattern="\\S+" title="No spaces" value="${esc(p.code??nextCode())}"><small class="m">Used at the kiosk and on the QR badge.</small></label><label class="f">Phone<input id="p-phone" name="phone" type="tel" maxlength="40" value="${esc(p.phone||'')}"></label></div>
+ <div class="two"><label class="f">Email<input id="p-email" name="email" type="email" maxlength="120" value="${esc(p.email||'')}"></label><label class="f">${org().type==='school'?'Parent or guardian':'Contact person'}<input id="p-contact" name="contact" maxlength="100" value="${esc(p.contact||'')}"></label></div>
+ <fieldset><legend>${esc(w.groups)}</legend>${checks('groups',groups().map(g=>[g.id,g.name]),p.groups||(ui.gf&&S.groups[ui.gf]?[ui.gf]:groups().length===1?[groups()[0].id]:[]))}</fieldset>
+ ${foot(id?'Save':'Add',id?btn('archive',p.archived?'Bring back':'Archive','',id)+btn('delperson','Delete','bad',id):'')}</form>`};
+const slotRow=(s,i)=>`<div class="slot" data-slot="${s.k}"><div class="row"><b class="sp">${i?'Another time':'Weekly schedule'}</b><button type="button" class="b" data-act="rmslot">Remove</button></div>${daysPick('d'+s.k,s.days)}<div class="two"><label class="f">Starts<input type="time" id="st${s.k}" required value="${s.start||''}"></label><label class="f">Ends<input type="time" id="en${s.k}" value="${s.end||''}"></label></div></div>`;
+D.group=id=>{const g=S.groups[id]||{slots:[{k:uid().slice(0,4),days:W().days,start:W().start,end:W().end}]},w=W();return`<form data-form="group"><h2>${id?'Edit '+esc(g.name):'Add '+esc(low(w.group))}</h2>
+ <label class="f">Name<input id="g-name" name="name" required maxlength="60" value="${esc(g.name||'')}"></label>
+ <div id="slots" class="stack-g">${(g.slots||[]).map(slotRow).join('')}</div><div>${btn('addslot','Add a time')}</div>
+ <label class="f">Late after (minutes)<input id="g-late" name="late" type="number" min="0" max="240" value="${g.late??org().late??10}"></label>
+ <fieldset><legend>${esc(w.people)}</legend>${checks('members',people().map(p=>[p.id,p.name]),id?people().filter(p=>p.groups?.includes(id)).map(p=>p.id):[])}</fieldset>
+ ${foot(id?'Save':'Add',id?btn('delgroup','Delete','bad',id):'')}</form>`};
+D.session=id=>{const s=id?sess(id):{date:day(),start:hm(Date.now()),end:''};if(!s)return'';return`<form data-form="session"><h2>${id?'Session options':'Add a session'}</h2>
+ ${id?'':`<label class="f">${esc(W().group)}<select id="s-group" name="group" required>${groupOpts(ui.rg)}</select></label>`}
+ <label class="f">Title<input id="s-title" name="title" maxlength="80" placeholder="Optional, such as Safety training" value="${esc(s.title||'')}"></label>
+ ${id?'':`<label class="f">Date<input id="s-date" name="date" type="date" required value="${s.date}"></label>`}
+ <div class="two"><label class="f">Starts<input id="s-start" name="start" type="time" value="${s.start||''}"></label><label class="f">Ends<input id="s-end" name="end" type="time" value="${s.end||''}"></label></div>
+ ${foot(id?'Save':'Add session',id?btn('cancelsess',s.cancelled?'Reinstate':'Cancel session','',id)+(s.isNew?'':btn('delsess','Delete roll','bad',id)):'')}</form>`};
+D.walkin=id=>{const s=sess(id);if(!s)return'';const inr=new Set(roster(s).map(p=>p.id));return`<form data-form="walkin"><h2>Add someone to this roll</h2><label class="f">Name<input id="w-name" name="name" list="w-list" required maxlength="100" autocomplete="off"><small class="m">Pick someone on the register, or type a new name for a visitor.</small></label><datalist id="w-list">${people().filter(p=>!inr.has(p.id)).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist><label class="ck"><input type="checkbox" id="w-join" name="join"><span>Also add them to ${esc(gname(s.group))}</span></label>${foot('Add and mark present')}</form>`};
+D.mark=(sid,pid)=>{const s=sess(sid),p=S.people[pid];if(!s||!p)return'';const m=mk(s,pid),dis=s.locked||!canW?'disabled':'';return`<form data-form="mark"><h2>${esc(p.name)}</h2><p class="m">${esc(gname(s.group))}, ${fmt(s.date)}</p>
+ <label class="f">Note<input id="m-note" name="note" maxlength="200" placeholder="Such as doctor’s appointment" value="${esc(m.note||'')}" ${dis}></label>
+ <div class="two"><label class="f">Checked in<input id="m-in" name="in" type="time" value="${m.in?hm(m.in):''}" ${dis}></label><label class="f">Checked out<input id="m-out" name="out" type="time" value="${m.out?hm(m.out):''}" ${dis}></label></div>
+ <p><a href="#person-${pid}" data-act="close">See full record</a></p>${dis?`<div>${btn('close','Close')}</div>`:foot('Save')}</form>`};
+D.daymenu=()=>{const d=day(),c=org().closures?.[d]!=null;return`<form data-form="closure"><h2>${fmt(d,{weekday:'long',day:'numeric',month:'long'})}</h2>${!edit?'<p>Only editors can close a day.</p>':c?'<p>This day is marked as closed. Reopen it to bring back the usual schedule.</p>':'<p>Close a day for a holiday or bad weather. Scheduled sessions disappear and nobody is counted absent. Rolls already taken are kept.</p><label class="f">Reason<input id="c-why" name="why" maxlength="60" placeholder="Such as public holiday"></label>'}${edit?foot(c?'Reopen this day':'Close this day'):`<div>${btn('close','Close')}</div>`}</form>`};
+D.follow=pid=>{const f=followUps().find(x=>x.p.id===pid),p=S.people[pid];if(!f)return`<div class="box"><p>${esc(p?.name)} no longer needs a follow-up.</p>${btn('close','Close')}</div>`;
+ const sch=org().type==='school',when=f.rolls.slice(0,3).map(r=>fmt(r.date)).reverse().join(', '),g=gname(f.rolls[0].group);
+ const msg=sch?`Hello${p.contact?' '+p.contact:''}, this is ${org().name}. ${p.name} was marked absent from ${g} on ${when}. Is everything all right? Please let us know if there is anything we should record.`:`Hi ${p.name.split(' ')[0]}, we missed you at ${g} on ${when}. Is everything all right? Let us know if we can help. ${org().name}`;
+ return`<form data-form="follow"><h2>Follow up with ${esc(p.name)}</h2><p>${esc(f.why)}.</p>${p.phone||p.email?`<p>${[p.contact?esc(p.contact):'',p.phone?`<a href="tel:${esc(p.phone.replace(/[^\d+]/g,''))}">${esc(p.phone)}</a>`:'',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:''].filter(Boolean).join(', ')}</p>`:'<p class="m">No phone or email on file.</p>'}
+ <label class="f">Message<textarea id="f-msg" rows="5">${esc(msg)}</textarea></label><div>${btn('copy','Copy message','','f-msg')}</div>${canW?foot('Mark as followed up'):`<div>${btn('close','Close')}</div>`}<p class="m">They come back to the list only if they miss again.</p></form>`};
+D.import=()=>`<form data-form="import"><h2>Import a list</h2><p>Paste rows from a spreadsheet, or choose a CSV file. One person per line. A first row with headings such as Name, Code, ${esc(W().group)}, Phone, Email is understood; without headings, the order is name, code, ${esc(low(W().group))}, phone, email.</p>
+ <label class="f">List<textarea id="i-text" data-in="imp" rows="7" placeholder="Name, Code, ${esc(W().group)}, Phone&#10;Ana Cruz, 1001, ${esc(groups()[0]?.name||'Main')}, 555-0101"></textarea></label>
+ <div class="row"><label class="b"><input type="file" id="i-file" data-file="csv" accept=".csv,.txt,.tsv" hidden>Choose a CSV file</label></div>
+ <label class="f">Put people with no ${esc(low(W().group))} listed into<select id="i-def" name="def">${groupOpts(groups()[0]?.id,'No '+low(W().group))}</select></label><p id="i-info" role="status" class="m">Nothing to import yet.</p>${foot('Import')}</form>`;
+D.export=()=>`<div class="box"><h2>Export this period</h2>${[['sum','Summary','One row per person with totals and rate.'],['reg','Register','People down the side, every session across the top.'],['log','Full record','One row per mark, with times and notes. Best for payroll or a database.']].map(([k,t,d])=>`<div class="li"><div class="who"><b>${t}</b><small>${d}</small></div>${btn('csv','CSV','go',k)}</div>`).join('')}<div>${btn('close','Close')}</div></div>`;
+D.badge=pid=>{const p=S.people[pid];return`<div class="box" style="text-align:center;justify-items:center"><h2>${esc(p.name)}</h2><div id="qr" style="width:240px;height:240px;background:#fff;border-radius:10px;padding:8px"></div><p><b>${esc(p.code)}</b></p><p class="m">Show this to the kiosk camera. A photo of it on a phone works too.</p><div class="row">${btn('badge1','Printable badge','go',pid)}${btn('close','Close')}</div></div>`};
+D.erase=()=>`<form data-form="erase"><h2>Erase everything?</h2><p>This removes ${pl(Object.keys(S.people).length,'person','people')} and every roll for everyone. Type <b>${esc(org().name)}</b> to confirm.</p><label class="f">Organization name<input id="e-name" name="name" required autocomplete="off"></label>${foot('Erase everything')}</form>`;
+D.finish=()=>{const n=Object.keys(S.rolls).length;return`<div class="box"><h2>Finish and export</h2><p>${n?`Download the full record of ${pl(n,'roll','rolls')}: every person, mark, time and note. It opens in Excel or Google Sheets.`:'There are no rolls to export yet.'}</p><div>${btn('fin','Download record','go','',n?'':'disabled')}</div><div id="fin2" class="stack-g" hidden><p><b>Check that the file opened or saved</b>, then choose what to clear from this device.</p><div class="row">${btn('clr','Clear rolls, keep people','','rolls')}${btn('clr','Clear everything','bad','all')}</div></div><div>${btn('close','Close')}</div></div>`};
+let dlg=null,cfn=null;
+const toastEl=$('#toast'),setD=h=>{document.body.append(toastEl);$('#dlg').innerHTML=h};
+function openD(arg){const[n,...a]=arg.split(':');const h=D[n]?.(...a);if(!h)return;dlg={n,a};setD(h);if(!$('#dlg').open)$('#dlg').showModal();if(n==='badge')qr(S.people[a[0]].code).then(s=>{const q=$('#qr');if(q)q.innerHTML=s}).catch(()=>toast('The QR code could not load. Check your connection.'))}
+function closeD(){dlg=null;cfn=null;$('#dlg').close();setD('')}
+$('#dlg').addEventListener('close',()=>{if(!$('#dlg').open){dlg=null;cfn=null;document.body.append(toastEl)}});
+$('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))closeD()});
+function ask(h,p,label,fn){dlg=null;cfn=fn;setD(`<div class="box"><h2>${esc(h)}</h2><p>${esc(p)}</p><div class="row"><span class="sp"></span>${btn('close','Cancel')}${btn('yes',esc(label),'go')}</div></div>`);if(!$('#dlg').open)$('#dlg').showModal()}
+let tt=0,tu=null;
+function toast(m,undo){tu=undo;const t=toastEl;t.innerHTML=`<span>${esc(m)}</span>${undo?'<button data-act="undo">Undo</button>':''}`;t.hidden=false;const d=$('#dlg');(d.open?d:document.body).append(t);clearTimeout(tt);tt=setTimeout(()=>{t.hidden=true;document.body.append(t)},undo?7000:5000)}
+
+/* ---------- files ---------- */
+async function save(name,data){
+  if(hosted&&iOS&&standalone()){const f=new File([data],name,{type:name.endsWith('csv')?'text/csv':name.endsWith('html')?'text/html':'application/json'});if(navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return true}catch(e){if(e?.name==='AbortError')return false}}
+  if(window.claude?.use){const d=await claude.use('downloads');
+    if(!d)return toast('Downloads aren’t available in this view. Open the page on claude.ai while signed in.');
+    try{await d.save({filename:name,data});toast('Saved '+name)}catch(e){if(e?.code!=='declined')toast('That file could not be saved here. Try from a computer browser.')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);return true}
+const cell=v=>{v=String(v??'');if(/^[=@\t\r]/.test(v)||(/^[+-]/.test(v)&&!/^[+-][\d ().-]+$/.test(v)))v="'"+v;return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
+async function exportCsv(k,R,g=ui.rg){
+  const[from,to]=R||repRange();await range(from,to);const rolls=rollsIn(from,to,g),rows=k==='log'?[]:repRows(from,to).sort((a,b)=>a.p.name.localeCompare(b.p.name)),w=W();let out;
+  if(k==='sum')out=[['Name','Code',w.groups,'Attendance %',...ST.map(SN),'Hours'],...rows.map(x=>[x.p.name,x.p.code,(x.p.groups||[]).map(gname).join('; '),x.r==null?'':Math.round(x.r*1000)/10,...ST.map(s=>x.c[s]),(x.c.ms/36e5).toFixed(2)])];
+  if(k==='reg')out=[['Name','Code',...rolls.map(r=>`${r.date} ${r.title||gname(r.group)} ${r.start||''}`.trim())],...rows.map(x=>[x.p.name,x.p.code,...rolls.map(r=>{const s=r.marks?.[x.p.id]?.s;return s?SN(s):''})])];
+  if(k==='log')out=[['Date',w.group,'Title','Starts','Ends','Name','Code','Status','In','Out','Hours','Note'],...rolls.flatMap(r=>Object.entries(r.marks||{}).filter(([id,m])=>m.s&&S.people[id]).map(([id,m])=>[r.date,gname(r.group),r.title,r.start,r.end,S.people[id].name,S.people[id].code,SN(m.s),m.in?hm(m.in):'',m.out?hm(m.out):'',m.in&&m.out>m.in?((m.out-m.in)/36e5).toFixed(2):'',m.note]))];
+  return save(`attendance-${{sum:'summary',reg:'register',log:'record'}[k]}-${from}-to-${to}.csv`,csv(out))}
+async function qr(t){const q=await lib('qrcode-generator@1.4.4/qrcode.js','qrcode'),c=q(0,'M');c.addData(String(t));c.make();return c.createSvgTag({cellSize:4,margin:0,scalable:true})}
+async function badges(list){
+  if(!list.length)return toast('Nobody to make badges for.');
+  try{const cards=await Promise.all(list.map(async p=>`<div class="c"><small>${esc(org().name)}</small>${await qr(p.code)}<b>${esc(p.name)}</b><span>${esc(p.code)}</span></div>`));
+  await save('qr-badges.html',`<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>QR badges</title><style>body{font:15px system-ui,sans-serif;margin:10mm;display:flex;flex-wrap:wrap;gap:6mm}.c{width:54mm;height:80mm;border:1px solid #999;border-radius:3mm;padding:5mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;break-inside:avoid}.c svg{width:38mm;height:38mm}</style>${cards.join('')}</html>`)}catch{toast('The QR code maker could not load. Check your connection.')}}
+async function backup(){toast('Gathering every roll…');await allMonths();await save(`attendance-backup-${today()}.json`,JSON.stringify({app:'roll-call',v:1,org:S.org,groups:S.groups,people:S.people,rolls:S.rolls}))}
+async function restore(text){
+  let b;try{b=JSON.parse(text)}catch{}
+  if(b?.app!=='roll-call'||!isO(b.org?.main)||!['groups','people','rolls'].every(k=>isO(b[k])))return toast('That file isn’t a backup from this app.');
+  const id=/^[\w-]{1,80}$/,hh=v=>/^\d\d:\d\d$/.test(v||'')?v:'',ok=k=>Object.entries(b[k]).filter(([i,x])=>id.test(i)&&isO(x));
+  const G=ok('groups').map(([i,g])=>[i,{...g,id:i,name:String(g.name||'Untitled'),slots:(Array.isArray(g.slots)?g.slots:[]).filter(s=>id.test(s?.k)&&Array.isArray(s.days)).map(s=>({k:s.k,days:s.days.map(Number),start:hh(s.start),end:hh(s.end)}))}]);
+  const P=ok('people').map(([i,p])=>[i,{...p,id:i,name:String(p.name||'Unnamed'),code:String(p.code??''),phone:String(p.phone||''),groups:(Array.isArray(p.groups)?p.groups:[]).filter(g=>id.test(g))}]);
+  const R=ok('rolls').filter(([i,r])=>/^\d{4}-\d\d-\d\d-[\w-]+$/.test(i)&&id.test(r.group)).map(([i,r])=>[i,{...r,id:i,date:i.slice(0,10),start:hh(r.start),end:hh(r.end),marks:Object.fromEntries(Object.entries(isO(r.marks)?r.marks:{}).filter(([k,m])=>id.test(k)&&isO(m)).map(([k,m])=>[k,{...m,s:ST.includes(m.s)?m.s:'',in:+m.in||0,out:+m.out||0}]))}]);
+  ask('Restore this backup?',`It holds ${pl(P.length,'person','people')} and ${pl(R.length,'roll','rolls')} from ${b.org.main.name}. Matching records here are replaced; everything else stays.`,'Restore',()=>{
+    if(mode==='demo')leaveDemo();
+    const o=b.org.main;commit('org','main',{set:{...o,name:String(o.name||'My organization'),type:TYPES[o.type]?o.type:'other'}});
+    for(const[k,l]of[['groups',G],['people',P],['rolls',R]])for(const[i,x]of l)commit(k,i,{set:x});
+    toast('Backup restored.');go('today')})}
+function parse(text){
+  const t=text.replace(/^\ufeff/,''),sep=t.split('\n')[0].includes('\t')?'\t':t.split('\n')[0].includes(';')&&!t.split('\n')[0].includes(',')?';':',';const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<t.length;i++){const x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"'&&!c.trim()){q=true;c=''}else if(x===sep){r.push(c.trim());c=''}else if(x==='\n'){r.push(c.trim());rows.push(r);r=[];c=''}else if(x!=='\r')c+=x}
+  r.push(c.trim());rows.push(r);
+  const R=rows.filter(r=>r.some(Boolean));if(!R.length)return[];
+  const keys={first:/^(first|given)/,last:/^(last|sur|family)/,name:/^(full |student |member |employee )?name|^(student|member|employee|person)$/,code:/code|^id\b|\bid$|number$|^no\.?$/,phone:/phone|mobile|cell/,email:/mail/,contact:/guardian|parent|contact/,group:/group|class|team|section|grade|department|ministry|squad|gathering/},H=R[0].map(h=>Object.keys(keys).find(k=>k==='code'?/code|^id\b|\bid$/.test(low(h))||/^(no\.?|(id |student |employee |member )number)$/.test(low(h)):keys[k].test(low(h)))),head=H.includes('name')||H.includes('first');
+  const cols=head?H:['name','code','group','phone','email'];
+  return(head?R.slice(1):R).map(r=>{const o={};cols.forEach((k,i)=>{if(k&&r[i]&&!o[k])o[k]=r[i].slice(0,120)});o.name=o.name||[o.first,o.last].filter(Boolean).join(' ');return o}).filter(o=>o.name)}
+function plan(){const rows=parse($('#i-text').value),codes=new Set(Object.values(S.people).map(p=>low(p.code))),names=new Set(people().map(p=>low(p.name))),add=[],skip=[];
+  for(const r of rows){if((r.code&&codes.has(low(r.code)))||(!r.code&&names.has(low(r.name)))){skip.push(r);continue}if(r.code){r.code=r.code.replace(/\s+/g,'');codes.add(low(r.code))}names.add(low(r.name));add.push(r)}
+  const have=new Set(groups().map(g=>low(g.name))),fresh=[...new Map(add.filter(r=>r.group&&!have.has(low(r.group))).map(r=>[low(r.group),r.group])).values()];return{add,skip,fresh}}
+
+/* ---------- form submissions ---------- */
+const F={};
+const nums=(f,n)=>f.getAll(n).map(Number);
+F.setup=f=>{const t=f.get('type'),T=TYPES[t],g=uid(),days=nums(f,'days');if(!days.length)return'Pick at least one day.';
+  commit('org','main',{set:{name:f.get('name').trim(),type:t,clock:T.clock,late:T.late,streak:3,minRate:80,words:{},closures:{}}});
+  commit('groups',g,{set:{id:g,name:f.get('group').trim(),late:T.late,from:today(),slots:[{k:'a',days,start:f.get('start'),end:f.get('end')}]}});go('today')};
+F.person=(f,id)=>{const code=f.get('code').trim(),dup=code&&Object.values(S.people).find(p=>p.id!==id&&low(p.code)===low(code));if(dup)return`${dup.name} already has the code ${code}.`;
+  const v={name:f.get('name').trim(),code,phone:f.get('phone').trim(),email:f.get('email').trim(),contact:f.get('contact').trim(),groups:f.getAll('groups')};if(!v.name)return'Enter a name.';
+  const n=id||uid();commit('people',n,id?{patch:v}:{set:{id:n,joined:today(),...v}});toast(id?'Saved.':v.name+' added.')};
+F.group=(f,id)=>{const slots=[...document.querySelectorAll('[data-slot]')].map(e=>({k:e.dataset.slot,days:nums(f,'d'+e.dataset.slot),start:$('#st'+e.dataset.slot).value,end:$('#en'+e.dataset.slot).value}));if(slots.some(s=>!s.days.length))return'Pick at least one day for each time, or remove it.';
+  const n=id||uid(),name=f.get('name').trim();if(groups().some(g=>g.id!==id&&low(g.name)===low(name)))return'That name is already used.';
+  commit('groups',n,id?{patch:{name,late:+f.get('late')||0,slots}}:{set:{id:n,name,from:today(),late:+f.get('late')||0,slots}});
+  const m=new Set(f.getAll('members'));for(const p of people()){const has=!!p.groups?.includes(n);if(has!==m.has(p.id))commit('people',p.id,{patch:{groups:has?p.groups.filter(g=>g!==n):[...(p.groups||[]),n]}})}toast('Saved.')};
+F.session=(f,id)=>{const v={title:f.get('title').trim(),start:f.get('start'),end:f.get('end')};if(id){const s=sess(id);commit('rolls',id,{patch:v,base:baseOf(s)});return}
+  if(!f.get('group'))return`Add a ${low(W().group)} first.`;const d=f.get('date'),g=f.get('group'),n=`${d}-${g}-${uid()}`;commit('rolls',n,{set:{id:n,date:d,group:g,marks:{},...v}});ui.date=d;go('roll-'+n)};
+F.walkin=(f,id)=>{const s=sess(id),name=f.get('name').trim(),inr=new Set(roster(s).map(p=>p.id));let p=people().find(p=>low(p.name)===low(name)&&!inr.has(p.id));if(!p&&roster(s).some(p=>low(p.name)===low(name)))return name+' is already on this roll.';
+  if(!p){p={id:uid(),name,code:nextCode(),phone:'',email:'',contact:'',groups:f.get('join')?[s.group]:[],joined:s.date,visitor:!f.get('join')};commit('people',p.id,{set:p})}else if(f.get('join'))commit('people',p.id,{patch:{groups:[...new Set([...(p.groups||[]),s.group])]}});
+  setMarks(sess(id),{[p.id]:{s:'P',...(s.date===today()&&org().clock?{in:Date.now()}:{})}});toast(name+' added and marked present.')};
+F.mark=(f,sid,pid)=>{const s=sess(sid),t=(v,old)=>!v?0:old&&hm(old)===v?old:at(s.date,v),m=mk(s,pid),i=t(f.get('in'),m.in);let o=t(f.get('out'),m.out);if(o&&!i)return'Add a check-in time first.';if(o&&o<=i)o+=864e5;setMarks(s,{[pid]:{note:f.get('note').trim(),in:i,out:o,...(i&&(!m.s||m.s==='A'||m.s==='E')?{s:isLate(s,i)?'L':'P'}:{})}},'Saved.')};
+F.closure=f=>{const d=day(),c={...(org().closures||{})};if(c[d]!=null)delete c[d];else c[d]=f.get('why').trim();commit('org','main',{set:{...org(),closures:c}})};
+F.follow=(f,pid)=>{const old=S.people[pid].followed||'';commit('people',pid,{patch:{followed:today()}});toast('Marked as followed up.',()=>commit('people',pid,{patch:{followed:old}}))};
+F.import=f=>{const{add,fresh}=plan();if(!add.length)return'There is nobody new to import.';if(fresh.length&&!edit)return`These don’t exist yet: ${fresh.join(', ')}. Ask an editor to add them first.`;
+  const map=Object.fromEntries(groups().map(g=>[low(g.name),g.id]));for(const n of fresh){const g=uid();map[low(n)]=g;commit('groups',g,{set:{id:g,name:n.slice(0,60),from:today(),late:org().late??10,slots:[]}})}
+  let c=+nextCode();const used=new Set([...Object.values(S.people),...add].map(p=>low(p.code)));
+  for(const r of add){let code=r.code;if(!code){while(used.has(String(c)))c++;code=String(c++)}const n=uid();commit('people',n,{set:{id:n,name:r.name,code,phone:r.phone||'',email:r.email||'',contact:r.contact||'',groups:r.group?[map[low(r.group)]]:f.get('def')?[f.get('def')]:[],joined:today()}})}
+  toast(pl(add.length,'person','people')+' imported.'+(fresh.length?` Give ${fresh.join(', ')} a schedule under ${W().groups}.`:''))};
+F.org=f=>{const o={...org(),words:{}};o.name=f.get('name').trim()||o.name;o.type=f.get('type');for(const k of['person','people','group','groups','E']){const v=f.get('w_'+k).trim();if(v)o.words[k]=v}o.clock=!!f.get('clock');o.late=+f.get('late')||0;o.streak=Math.max(1,+f.get('streak')||3);o.minRate=+f.get('minRate')||0;o.exit=f.get('exit').trim();commit('org','main',{set:o});lastR='';toast('Changes saved.')};
+F.erase=f=>{if(low(f.get('name').trim())!==low(org().name))return'The name does not match.';toast('Erasing…');allMonths().then(()=>{for(const k of['rolls','people','groups','months','org'])for(const id in S[k])commit(k,id,{del:1});go('today')})};
+F.kiosk=()=>{const v=kio.q.trim();if(!v)return;const s=sess(route().slice(6)),l=low(v),L=s?roster(s):people(),p=byCode(v)||(()=>{const m=L.filter(p=>low(p.name)===l);if(m.length===1)return m[0];const h=L.filter(p=>low(p.name).includes(l));return h.length===1?h[0]:null})();if(!p&&!/^\d+$/.test(v)&&L.some(p=>low(p.name).includes(l)))return;check(p)};
+document.addEventListener('submit',e=>{e.preventDefault();const n=e.target.dataset.form,inD=$('#dlg').contains(e.target),err=F[n]?.(new FormData(e.target),...(inD?dlg?.a||[]:[]));
+  if(err){const p=e.target.querySelector('.err');if(p){p.textContent=err;p.hidden=false}else toast(err)}else if(inD&&!cfn)closeD();draw()});
+
+/* ---------- clicks ---------- */
+function leaveDemo(){if(db){mode='cloud';raw=cr;loadedOrg=cLoaded;KINDS.forEach(resync);return}raw=blank();KINDS.forEach(resync);loadedOrg=false;if(!window.claude?.use||localOK)openLocal();else mode='none'}
+const A={
+ dlg:a=>openD(a),close:()=>closeD(),yes:()=>{const f=cfn;closeD();f?.()},undo:()=>{const f=tu;tu=null;toastEl.hidden=true;f?.()},
+ day:a=>{ui.date=a||null},allfu:()=>{ui.allfu=true},rf:a=>{ui.rf=a;ui.cur=-1},rfx:()=>{ui.rf='all';ui.rq=''},more:()=>{ui.more++},
+ older:()=>{ui.more++;const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-2-ui.more*3);range(ds(d),today())},
+ mark:a=>{const[s,p,k]=a.split(':');markOne(sess(s),S.people[p],k)},
+ rest:id=>{const s=sess(id),m={},now=Date.now();for(const p of roster(s))if(!mk(s,p.id).s)m[p.id]={s:'P',...(org().clock&&s.date===today()?{in:now}:{})};const n=Object.keys(m).length;if(n)setMarks(s,m,`${pl(n,'person','people')} marked present`)},
+ out:a=>{const[s,p]=a.split(':');setMarks(sess(s),{[p]:{out:Date.now()}},`${S.people[p].name} checked out`)},
+ outall:id=>{const s=sess(id),m={};for(const p of roster(s)){const x=mk(s,p.id);if(x.in&&!x.out)m[p.id]={out:Date.now()}}const n=Object.keys(m).length;n?setMarks(s,m,pl(n,'person','people')+' checked out'):toast('Everyone is already checked out.')},
+ lock:id=>{const s=sess(id);commit('rolls',id,{patch:{locked:!s.locked},base:baseOf(s)})},
+ cancelsess:id=>{const s=sess(id);closeD();commit('rolls',id,{patch:{cancelled:!s.cancelled},base:baseOf(s)});toast(s.cancelled?'Session reinstated.':'Session cancelled. Nobody is counted absent.',()=>commit('rolls',id,{patch:{cancelled:!!s.cancelled}}))},
+ delsess:id=>{const s=S.rolls[id];ask('Delete this roll?','Its marks and notes are removed. A scheduled session goes back to not marked.','Delete roll',()=>{commit('rolls',id,{del:1});go('today');toast('Roll deleted.',()=>commit('rolls',id,{set:s}))})},
+ archive:id=>{const p=S.people[id],v=!p.archived;closeD();commit('people',id,{patch:{archived:v}});toast(v?`${p.name} archived. Their history is kept.`:`${p.name} is back on the register.`,()=>commit('people',id,{patch:{archived:!v}}))},
+ delperson:id=>{const p=S.people[id];ask(`Delete ${p.name}?`,'Their marks disappear from every report. To keep the history, archive them instead.','Delete',()=>{commit('people',id,{del:1});go('people');toast(p.name+' deleted.',()=>commit('people',id,{set:p}))})},
+ delgroup:id=>{const g=S.groups[id];ask(`Delete ${g.name}?`,'Its schedule ends and it leaves the lists. Past rolls stay in reports.','Delete',()=>{commit('groups',id,{patch:{archived:true}});toast(g.name+' deleted.',()=>commit('groups',id,{patch:{archived:false}}))})},
+ addslot:()=>{$('#slots').insertAdjacentHTML('beforeend',slotRow({k:uid().slice(0,4),days:[],start:W().start,end:W().end},1))},rmslot:(a,b)=>b.closest('.slot').remove(),
+ gopeople:id=>{ui.gf=id;ui.q='';go('people')},tab:a=>{ui.tab=a;saveUi()},sort:a=>{if(ui.sort===a)ui.dir*=-1;else{ui.sort=a;ui.dir=a==='name'||a==='rate'?1:-1}saveUi()},
+ csv:a=>exportCsv(a),
+ fin:async()=>{const d=Object.values(S.rolls).map(r=>r.date).sort();if(await exportCsv('log',[d[0],d[d.length-1]],'')){const f=$('#fin2');if(f)f.hidden=false}},
+ clr:a=>{const old=raw;raw=a==='all'?blank():{...raw,rolls:{},months:{}};KINDS.forEach(resync);persist();closeD();go('today');toast(a==='all'?'Everything is cleared from this device.':'Rolls cleared. Your people and schedules are still here.',()=>{raw=old;KINDS.forEach(resync);persist();draw()})},
+ install:async()=>{const p=prompt_;prompt_=null;lastR='';await p?.prompt()},update:()=>{upd?.postMessage('go')},backup,badges:()=>badges(people().filter(p=>p.code&&(!ui.gf||p.groups?.includes(ui.gf)))),badge1:id=>badges([S.people[id]]),
+ copy:async id=>{const t=$('#'+id);try{await navigator.clipboard.writeText(t.value);toast('Message copied.')}catch{t.select();toast('Press copy on your keyboard: the text is selected.')}},
+ demo:()=>{const t=document.querySelector('[name=type]:checked')?.value||'company';sample(t);ui.date=null;go('today')},undemo:()=>{leaveDemo();go('today')},
+ local:()=>{localOK=true;openLocal()},reload:()=>location.reload(),
+ kpick:id=>check(S.people[id]),kundo:()=>{kio.done?.undo?.();kio.done=null},cam:()=>kio.cam?(camStop(),0):void camStart(),flip:()=>{kio.face=(kio.face||'user')==='user'?'environment':'user';camStop();camStart()},
+ kexit:()=>{const x=org().exit;if(!x)return leaveK();ask('Exit the kiosk','Enter the exit code.','Exit',()=>{});$('#dlg .box p').insertAdjacentHTML('afterend','<input id="kx" type="password" inputmode="numeric" autocomplete="off" aria-label="Exit code">');cfn=()=>{};$('#dlg [data-act=yes]').dataset.act='kx'},
+ kx:()=>{if($('#kx').value===org().exit){closeD();leaveK()}else $('#dlg .box p').textContent='That code is not right. Try again.'}
+};
+const leaveK=()=>{const id=route().slice(6);go(id?'roll-'+id:'today')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;if(b.tagName!=='A')e.preventDefault();A[b.dataset.act]?.(b.dataset.arg,b);if(!['addslot','rmslot','kx','copy'].includes(b.dataset.act))draw()});
+document.addEventListener('input',e=>{const k=e.target.dataset.in,v=e.target.value;if(!k)return;if(k==='kq')kio.q=v;else if(k==='imp')return info();else{ui[k]=v;ui.cur=-1;ui.more=0}draw()});
+function info(){const{add,skip,fresh}=plan();$('#i-info').textContent=add.length||skip.length?`${pl(add.length,'person','people')} to add${add.length?', starting with '+add[0].name:''}.${skip.length?` ${skip.length} already on the register will be skipped.`:''}${fresh.length?` New ${low(W().groups)}: ${fresh.join(', ')}.`:''}`:'Nothing to import yet.'}
+document.addEventListener('change',async e=>{const t=e.target,k=t.dataset.ch;
+  if(t.dataset.file){const f=t.files[0];if(!f)return;const x=await f.text();t.value='';if(t.dataset.file==='csv'){$('#i-text').value=x;info()}else restore(x);return}
+  if(t.name==='type'&&t.type==='radio'){$('#first').innerHTML=firstGroup(t.value);return}
+  if(!k||(!t.value&&t.type==='date'))return;ui[k]=t.value;ui.more=0;if(k==='date')month(t.value.slice(0,7));if(['preset','from','to','rg'].includes(k))saveUi();draw()});
+document.addEventListener('keydown',e=>{const r=route();if(!r.startsWith('roll-')||$('#dlg').open||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  const s=sess(r.slice(5));if(!s)return;const l=rollList(s),k=e.key.toUpperCase();
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ui.cur=Math.max(0,Math.min(l.length-1,ui.cur+(e.key==='ArrowDown'?1:-1)))}
+  else if(ST.includes(k)&&!s.locked&&!s.cancelled&&canW){if(ui.cur<0)ui.cur=0;const p=l[ui.cur];if(!p)return;if(mk(s,p.id).s!==k)markOne(s,p,k);if(ui.rf==='all')ui.cur=Math.min(l.length-1,ui.cur+1);else ui.cur=Math.min(ui.cur,Math.max(0,l.length-2))}else return;
+  e.preventDefault();draw();requestAnimationFrame(()=>requestAnimationFrame(()=>$('.li.cur')?.scrollIntoView({block:'center'})))});
+document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-tip]'),el=$('#tip');if(!t){el.hidden=true;return}el.textContent=t.dataset.tip;el.hidden=false;el.style.left=Math.max(8,Math.min(innerWidth-el.offsetWidth-8,e.clientX+12))+'px';el.style.top=Math.max(8,e.clientY-el.offsetHeight-12)+'px'});
+
+/* ---------- drawing: patch the page in place so focus and typing survive live updates ---------- */
+function morph(a,b){
+  const K={};for(const c of a.children)if(c.dataset.k)K[c.dataset.k]=c;
+  [...b.childNodes].forEach((n,i)=>{let o=a.childNodes[i];const k=n.dataset?.k;if(k&&K[k]&&K[k]!==o){a.insertBefore(K[k],o||null);o=K[k]}
+    if(!o)a.append(n);else if(o.nodeName!==n.nodeName||(o.dataset?.k||'')!==(k||'')||(o.id||'')!==(n.id||''))a.insertBefore(n,o);
+    else if(o.nodeType===3){if(o.data!==n.data)o.data=n.data}else if(o.nodeType===1)sync(o,n)});
+  while(a.childNodes.length>b._n)a.lastChild.remove()}
+function sync(o,n){
+  for(const t of[...o.attributes])if(!n.hasAttribute(t.name))o.removeAttribute(t.name);
+  for(const t of n.attributes)if(o.getAttribute(t.name)!==t.value)o.setAttribute(t.name,t.value);
+  if(n.hasAttribute('data-raw')||n.hasAttribute('data-chart'))return;
+  if(o.nodeName==='INPUT'){if(o!==document.activeElement&&n.hasAttribute('data-in')||n.hasAttribute('data-ch')){if(o!==document.activeElement||o.type!=='date')o.value=n.getAttribute('value')||''}return}
+  kids(o,n);if(o.nodeName==='SELECT'&&o!==document.activeElement){const v=n.querySelector('[selected]');if(v)o.value=v.value}}
+const kids=(o,n)=>{n._n=n.childNodes.length;morph(o,n)};
+let dq=0,lastR='';
+function draw(){if(!dq)dq=requestAnimationFrame(()=>{dq=0;paint()})}
+function paint(){
+  const o=org(),r=route(),i=r.indexOf('-'),nm=i<0?r:r.slice(0,i),arg=i<0?'':r.slice(i+1),app=!!o,kiosk=app&&nm==='kiosk';let h;
+  if(mode==='none')h=stuck?`<div class="in sec"><h1>Shared storage isn’t available</h1><p style="margin:14px 0 20px;max-width:60ch">Sign in to Claude and reopen this page to use the shared register. You can also keep a separate register in this browser; nobody else will see it.</p><div class="row">${btn('reload','Try again','go')}${btn('local','Use this device only')}</div></div>`:'<div class="in sec"><p>Opening the register…</p></div>';
+  else if(!loadedOrg)h=`<div class="in sec"><p>${stale?'Still waiting for the register. Check your connection; it will open by itself.':'Opening the register…'}</p></div>`;
+  else if(!o)h=V.welcome();
+  else if(!canW)h=`<div class="in sec"><h1>${esc(o.name)}</h1><p style="margin-top:14px;max-width:60ch">Names and records are hidden from viewers. Ask the owner to share this page with you as a Contributor to take roll.</p></div>`;
+  else h=(Object.hasOwn(V,nm)&&nm!=='welcome'?V[nm]:V.today)(arg);
+  const t=document.createElement('div');t.innerHTML=h;const v=$('#view'),key=(app?1:0)+mode+nm+arg;
+  if(key!==lastR){if(kio.cam&&!kiosk)camStop();if(nm!==ui._n){ui.more=0}ui._n=nm;ui.cur=-1;if(nm==='roll'){ui.rq='';ui.rf='all'}v.replaceChildren(...t.childNodes);if(lastR)scrollTo(0,0);lastR=key;if(kiosk)$('#kq')?.focus()}else kids(v,t);
+  awake(kiosk);$('#hdr').hidden=!app||kiosk;document.body.classList.toggle('app',app&&!kiosk);
+  if(app){$('#orgname').textContent=o.name;$('#nav').innerHTML=!canW?'':[['today','Today'],['people',W().people],['groups',W().groups],['reports','Reports'],['setup','Setup']].map(([k,l])=>`<a href="#${k}" ${k===nm||(k==='today'&&(nm==='roll'||!Object.hasOwn(V,nm)))||(k==='people'&&nm==='person')?'aria-current="page"':''}>${ic[k]}<span>${esc(l)}</span></a>`).join('')}
+  const nt=$('#note'),m=kiosk||!app?'':mode==='demo'?'<span>Sample data. Nothing you do here is saved.</span><button data-act="undemo">Leave the sample</button>':upd?'<span>A new version is ready.</span><button data-act="update">Update now</button>':mode==='cloud'&&stale?'<span>Can’t reach the shared register right now. What you see may be out of date.</span>':'';
+  if(nt._m!==m){nt._m=m;nt.innerHTML=`<div class="in">${m}</div>`;nt.hidden=!m}
+  drawCharts();
+}
+addEventListener('hashchange',draw);
+/* roll over to the new day by itself */
+let td=today();setInterval(()=>{if(today()!==td){td=today();ver++;if(mode==='cloud')month(td.slice(0,7));draw()}},30000);
+
+/* ---------- start, and carry unsaved typing across an update of the page ---------- */
+let stuck=false,localOK=false,upd=null;
+if(hosted&&document.querySelector('link[rel=manifest]')&&'serviceWorker'in navigator){
+  const had=!!navigator.serviceWorker.controller;let done=false;
+  navigator.serviceWorker.register('sw.js').then(r=>{const w=x=>x&&x.addEventListener('statechange',()=>{if(x.state==='installed'&&navigator.serviceWorker.controller){upd=x;draw()}});if(r.waiting&&had){upd=r.waiting;draw()}w(r.installing);r.addEventListener('updatefound',()=>w(r.installing))}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!done){done=true;if(pt)ls.set(LK,raw);location.reload()}});
+  navigator.storage?.persist?.().catch(()=>{});
+}
+const fields=()=>[...document.querySelectorAll('#dlg input,#dlg select,#dlg textarea,#view form input,#view form select')].filter(e=>e.id&&e.type!=='file'&&e.id!=='kq'&&e.type!=='password').map(e=>[e.id,/checkbox|radio/.test(e.type)?e.checked:e.value]);
+window.claude?.hot?.snapshot?.(()=>({dlg,f:fields(),demo:mode==='demo'?org()?.type:null,date:ui.date,q:ui.q,gf:ui.gf}));
+async function start(d){
+  d=d||{};if(d.date)ui.date=d.date;if(d.q)ui.q=d.q;if(d.gf)ui.gf=d.gf;
+  if(window.claude?.use){
+    const t=setTimeout(()=>{if(mode==='none'){stuck=true;draw()}},15000);
+    const[x,u]=await Promise.all([claude.use('db'),claude.use('user')]);clearTimeout(t);
+    if(u){edit=(await u.canEdit())??false;canW=(await u.can('data.write'))!==false}
+    if(x){db=x;if(mode==='none')openCloud()}else if(mode==='none'){stuck=true;edit=canW=true}
+  }else openLocal();
+  if(d.demo&&TYPES[d.demo])sample(d.demo);
+  draw();
+  if(d.f?.length){for(let i=0;i<50&&!loadedOrg;i++)await wait(100);await wait(300);if(d.dlg)openD([d.dlg.n,...d.dlg.a].join(':'));for(const pass of[0,1])for(const[id,v]of d.f){const e=document.getElementById(id);if(!e)continue;if(v===!!v){if(e.checked!==v){e.checked=v;if(!pass&&e.name==='type')$('#first').innerHTML=firstGroup(e.value)}}else e.value=v}}
+}
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
+}
+</script></body></html>
